@@ -25,7 +25,7 @@
         <el-table-column label="部门" prop="dept" :min-width="100" />
         <el-table-column label="状态" :min-width="100">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'normal' ? 'success' : 'warning'">{{ row.status === 'normal' ? '正常' : '授权失效' }}</el-tag>
+            <el-tag :type="row.status === 'normal' ? 'success' : 'warning'">{{ row.status === 'normal' ? '正常' : '已停用' }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="授权时间" prop="created_at" :min-width="180" />

@@ -99,7 +99,7 @@
           >
             <template #prefix><span class="f-prefix">账户状态：</span></template>
             <el-option value="normal" label="正常" />
-            <el-option value="auth_expired" label="授权失效" />
+            <el-option value="auth_expired" label="已停用" />
             <el-option value="blocked" label="已解绑" />
           </el-select>
         </template>
@@ -130,7 +130,7 @@
           <el-button type="primary" @click="onCreativeClean">创意清理</el-button>
         </div>
         <div class="op-right">
-          <el-button class="light-btn" @click="onSync">手动同步</el-button>
+          <el-button class="light-btn" @click="onSync">同步账户</el-button>
           <el-button @click="onExport">导出数据</el-button>
           <!-- 自定义指标：悬停展示已保存的指标模板，点击打开自定义指标弹窗 -->
           <el-dropdown v-if="templates.length" trigger="hover" @command="onTplCommand">
@@ -407,7 +407,7 @@ const subjectWidth = computed(() => autoWidth('账户主体：', subjectOptions.
 const projectWidth = computed(() => autoWidth('智投项目：', projectOptions.value, 200));
 const optimizerWidth = computed(() => autoWidth('优化师：', optimizerOptions.value, 180));
 const deptWidth = computed(() => autoWidth('部门：', deptTree.map((d) => d.label), 180));
-const statusWidth = computed(() => autoWidth('账户状态：', ['正常', '授权失效', '已解绑'], 190));
+const statusWidth = computed(() => autoWidth('账户状态：', ['正常', '已停用', '已解绑'], 190));
 const nameTypeWidth = computed(() => autoWidth('', nameTypeOptions.map((t) => t.label), 150));
 
 // ---------- 下拉模糊搜索：子序列匹配（如「文滨」可命中「文清滨」） ----------
@@ -447,7 +447,7 @@ function multiText(v) {
 
 // ---------- 账户状态（按余额推导） ----------
 function statusText(row) {
-  if (row.status === 'auth_expired') return '授权失效';
+  if (row.status === 'auth_expired') return '已停用';
   if (row.status === 'blocked') return '已解绑';
   if (!row.balance) return '账户余额不足';
   if (row.balance < 1000) return '余额低，请充值';
