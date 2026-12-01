@@ -88,26 +88,67 @@ export const assetApi = {
 // 批量搭建域
 export const buildApi = {
   async preview(plan) {
-    // 本地模拟组合预览：按视频 × 图片 × 标题包笛卡尔估算条数
-    const videos = plan.ad?.video_ids || [];
-    const images = plan.ad?.image_ids || [];
-    const titles = plan.ad?.title_packs || [];
+    // 本地模拟组合预览：与 PRD 7.4 的 G/P/M/N/E 口径一致，不再按素材笛卡尔积估算。
+    const groups = Math.max(1, (plan.materials?.creative_groups || []).length);
+    const packs = Math.max(1, (plan.ad?.title_packs || []).length);
     const accounts = plan.account_ids || [];
-    const combos = Math.max(1, videos.length || 1) * Math.max(1, images.length || 1) * Math.max(1, titles.length || 1);
-    const total = combos * Math.max(1, accounts.length);
+    const projectsPerAccount = Math.max(1, Number(plan.projects_per_account) || 1);
+    const adsPerProject = Math.max(1, Number(plan.ads_per_project) || 1);
+    const adsLimitPerProject = Math.max(1, Number(plan.ads_limit_per_project) || 1);
+    const existingByAccount = new Map();
+    (plan.existing_projects || []).forEach((x) => {
+      const key = String(x.account_id);
+      existingByAccount.set(key, (existingByAccount.get(key) || 0) + 1);
+    });
+
+    const countForAccount = (accountId) => {
+      const existingCount = existingByAccount.get(String(accountId)) || 0;
+      const isExist = plan.create_mode === 'EXIST' && existingCount > 0;
+      let projects = 0;
+      let ads = 0;
+      if (isExist) {
+        projects = existingCount;
+        if (plan.ad_rule === 'BY_CREATIVE') ads = groups * existingCount;
+        else if (plan.ad_rule === 'BY_CREATIVE_TITLE') ads = groups * packs * existingCount;
+        else if (plan.ad_rule === 'BY_PROJECT_CREATIVE') ads = groups * existingCount;
+        else if (plan.ad_rule === 'BY_COUNT') ads = existingCount * adsPerProject;
+        else ads = groups * existingCount;
+      } else {
+        if (plan.ad_rule === 'BY_CREATIVE') ads = groups;
+        else if (plan.ad_rule === 'BY_CREATIVE_TITLE') ads = groups * packs;
+        else if (plan.ad_rule === 'BY_PROJECT_CREATIVE') ads = groups * projectsPerAccount;
+        else if (plan.ad_rule === 'BY_COUNT') ads = projectsPerAccount * adsPerProject;
+        else ads = groups;
+
+        if (plan.project_rule === 'BY_TOTAL') projects = ads ? Math.ceil(ads / adsLimitPerProject) : 0;
+        else if (plan.project_rule === 'BY_CREATIVE') projects = groups;
+        else if (plan.project_rule === 'BY_TITLE') projects = packs;
+        else if (plan.project_rule === 'BY_COUNT') projects = projectsPerAccount;
+        else projects = groups;
+
+        if (plan.ad_rule === 'BY_COUNT') ads = projects * adsPerProject;
+      }
+      return { projects, ads };
+    };
+
+    const accountStats = (accounts.length ? accounts : ['']).map((id) => {
+      const { projects, ads } = countForAccount(id);
+      return { id, projects, ads };
+    });
+    const total = accountStats.reduce((sum, a) => sum + a.ads, 0);
+    const totalProjects = accountStats.reduce((sum, a) => sum + a.projects, 0);
     const precheck = [
       { level: 'ok', item: '授权', message: '所选账户在原型中均视为已授权' },
       { level: accounts.length ? 'ok' : 'error', item: '账户', message: accounts.length ? `已选 ${accounts.length} 个账户` : '未选择账户' },
-      { level: videos.length || images.length ? 'ok' : 'error', item: '创意素材', message: (videos.length ? `视频 ${videos.length} 个` : '') + (images.length ? `图片 ${images.length} 个` : '') || '未选择素材' },
-      { level: titles.length ? 'ok' : 'error', item: '标题包', message: titles.length ? `已选 ${titles.length} 个标题包` : '未选择标题包' },
+      { level: (plan.materials?.creative_groups || []).length ? 'ok' : 'error', item: '创意素材', message: (plan.materials?.creative_groups || []).length ? `已选 ${groups} 个创意组` : '未选择素材' },
+      { level: (plan.ad?.title_packs || []).length ? 'ok' : 'error', item: '标题包', message: (plan.ad?.title_packs || []).length ? `已选 ${packs} 个标题包` : '未选择标题包' },
       { level: 'ok', item: '预算出价', message: '原型预检通过，未连接真实账户校验' },
     ];
-    const combinations = Array.from({ length: Math.min(total, 20) }, (_, i) => ({
+    // PRD 7.4：预览最多保留前 5000 条，超出部分不进入前端
+    const combinations = Array.from({ length: Math.min(total, 5000) }, (_, i) => ({
       name: `${plan.ad?.name_template || '{date}_{title}'}`.replace('{date}', '1112').replace('{time}', '1200').replace('{index}', `${i + 1}`),
     }));
-    /* 线上预览区结构：账户 → 项目 → 广告（每个账户 1 个项目 / 5 个创意组 / 5 条广告） */
-    const ADS_PER_ACCOUNT = 5;
-    /* 线上预览区口径（文案逐字对齐线上） */
+    /* 线上预览区结构：账户 → 项目 → 广告 */
     const projectInfo = {
       name: plan.project?.name || '新建项目',
       budget: plan.project?.budget ?? 9999999,
@@ -124,21 +165,21 @@ export const buildApi = {
       assets: '落地页1：https://ugh5.cn/ug/app/armor/dynamich5/csr/CC3I6KpRUM?page_id=914f51b1-e4b9-11f1-a072-e89e49dfda7d_8662&hide_web_button=1&template_id=wJ375jJEpV'
         + ' 抖音号：0个抖音号 原生锚点：无 创意组件：无 产品名称：红果免费短剧 试玩落地页：无',
     };
-    const accountList = (accounts.length ? accounts : ['']).map((id, ai) => ({
-      id,
-      projects: 1,
-      groups: ADS_PER_ACCOUNT,
-      ads: ADS_PER_ACCOUNT,
+    const accountList = accountStats.map((a) => ({
+      id: a.id,
+      projects: a.projects,
+      groups: groups,
+      ads: a.ads,
       project: projectInfo,
-      ads_detail: Array.from({ length: ADS_PER_ACCOUNT }, (_, i) => ({
+      ads_detail: Array.from({ length: Math.min(a.ads, 20) }, (_, i) => ({
         name: `YG9EX-and-纯短剧-江先生，别太野-16-7647494655688313880-央广-<广告创建日期>${i + 1}`,
-        materials: '已选：10个素材',
+        materials: `已选：${groups}个创意组`,
         title_pack: '红果',
         assets: projectInfo.assets,
         status: '待提交',
       })),
     }));
-    const adCount = accountList.length * ADS_PER_ACCOUNT;
+    const adCount = total;
     return mockOk({
       total: adCount,
       truncated: adCount > 5000,
@@ -147,9 +188,9 @@ export const buildApi = {
       combinations,
       accounts: accountList,
       stats: {
-        project_count: accountList.length,
+        project_count: totalProjects,
         ad_count: adCount,
-        selected_project: `${accountList.length}/200`,
+        selected_project: `${totalProjects}/200`,
         new_ad_count: `${adCount}/500`,
         ad_quota: `${adCount}/40`,
       },

@@ -21,3 +21,9 @@ Thumbs.db
 
 # 本机私有配置（Claude Code 权限设置，不要提交）
 .claude/
+
+# PRD 整理工作区（含 237MB Chrome profile 与临时脚本，体积大且为本地草稿）
+prd/
+
+# 文档抓取工具产物
+doc-fetch-resources/

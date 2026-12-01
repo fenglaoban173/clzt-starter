@@ -1905,8 +1905,9 @@ const previewAccounts = computed(() => {
 });
 const previewStats = computed(() => {
   const rows = est.value.rows || [];
-  const projectCount = rows.length;
-  const adCount = Math.max(0, (est.value.total || 0) - deletedAdKeys.value.length);
+  const projectCount = rows.reduce((sum, r) => sum + Math.max(0, Number(r.projects) || 0), 0);
+  /* 与 PRD 7.4 / 预览表一致，超过 5000 条只按前 5000 条提交 */
+  const adCount = Math.min(5000, Math.max(0, (est.value.total || 0) - deletedAdKeys.value.length));
   return {
     project_count: projectCount,
     ad_count: adCount,
@@ -1929,7 +1930,8 @@ const previewRows = computed(() => {
   const acc = previewAccounts.value[idx];
   if (!acc) return [];
   /* 广告条数与右上角「预估生成」口径一致 */
-  const n = Math.max(1, (est.value.rows[idx] || {}).ads || (acc.ads_detail || []).length || 1);
+  /* PRD 7.4：预览最多保留前 5000 条，避免大组合量把页面渲染拖死；提交端仍按完整总量切任务 */
+  const n = Math.min(5000, Math.max(1, (est.value.rows[idx] || {}).ads || (acc.ads_detail || []).length || 1));
   const src = acc.ads_detail || [];
   const out = [];
   const project = {
@@ -2865,18 +2867,50 @@ const creativeGroupCount = computed(() => form.materials.creative_groups.length)
 const titlePackCount = computed(() => form.ad.title_packs.length);
 
 // 预估生成（分账户明细，口径对齐线上右上角折叠表）
+// 关键口径：BY_COUNT 的 N 是“每个项目指定广告数”，每账户广告数 = 项目数 × N；
+// 已有项目模式下每个所选项目独立生成，项目数取该账户已选项目数 E，而不是创意组数。
 const est = computed(() => {
   const groups = creativeGroupCount.value;
   const packs = titlePackCount.value;
+  const m = Math.max(1, Number(form.projects_per_account) || 1);
+  const n = Math.max(1, Number(form.ads_per_project) || 1);
+  const l = Math.max(1, Number(form.ads_limit_per_project) || 1);
+  const existByAccount = new Map();
+  (form.existing_projects || []).forEach((x) => {
+    const key = String(x.account_id);
+    existByAccount.set(key, (existByAccount.get(key) || 0) + 1);
+  });
+
   const rows = selectedAccounts.value.map((a) => {
-    let ads = groups;
-    if (form.ad_rule === 'BY_CREATIVE_TITLE') ads = groups * packs;
-    else if (form.ad_rule === 'BY_PROJECT_CREATIVE') ads = groups * Math.max(1, form.projects_per_account);
-    else if (form.ad_rule === 'BY_COUNT') ads = Math.max(1, form.ads_per_project);
-    let projects = groups;
-    if (form.project_rule === 'BY_TOTAL') projects = ads ? Math.ceil(ads / Math.max(1, form.ads_limit_per_project)) : 0;
-    else if (form.project_rule === 'BY_TITLE') projects = packs;
-    else if (form.project_rule === 'BY_COUNT') projects = form.projects_per_account || 0;
+    const existingCount = existByAccount.get(String(a.id)) || 0;
+    const isExist = form.create_mode === 'EXIST' && existingCount > 0;
+    let projects = 0;
+    let ads = 0;
+
+    if (isExist) {
+      projects = existingCount;
+      if (form.ad_rule === 'BY_CREATIVE') ads = groups * existingCount;
+      else if (form.ad_rule === 'BY_CREATIVE_TITLE') ads = groups * packs * existingCount;
+      else if (form.ad_rule === 'BY_PROJECT_CREATIVE') ads = groups * existingCount;
+      else if (form.ad_rule === 'BY_COUNT') ads = existingCount * n;
+      else ads = groups * existingCount;
+    } else {
+      // 新建项目：先算广告数，再按项目规则分区
+      if (form.ad_rule === 'BY_CREATIVE') ads = groups;
+      else if (form.ad_rule === 'BY_CREATIVE_TITLE') ads = groups * packs;
+      else if (form.ad_rule === 'BY_PROJECT_CREATIVE') ads = groups * m;
+      else if (form.ad_rule === 'BY_COUNT') ads = m * n;
+      else ads = groups;
+
+      if (form.project_rule === 'BY_TOTAL') projects = ads ? Math.ceil(ads / l) : 0;
+      else if (form.project_rule === 'BY_CREATIVE') projects = groups;
+      else if (form.project_rule === 'BY_TITLE') projects = packs;
+      else if (form.project_rule === 'BY_COUNT') projects = m;
+      else projects = groups;
+
+      // BY_COUNT 的“项目数”必须来自已定项目规则；上一段已按规则算出 projects
+      if (form.ad_rule === 'BY_COUNT') ads = projects * n;
+    }
     return { account: a.name, projects, groups, ads };
   });
   const total = rows.reduce((n, r) => n + (isOc.value ? r.projects : r.ads), 0);
