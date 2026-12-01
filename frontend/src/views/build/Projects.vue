@@ -217,6 +217,22 @@
           <template #default="{ row }">
             <div v-if="row.__total" class="total-label">合计</div>
             <div v-else class="proj-cell">
+              <!-- 项目名称上方「防出错」入口：点击打开与管理·项目管理同款的编辑项目弹窗 -->
+              <div class="proj-prevent-row">
+                <el-tooltip
+                  :content="isPreventConfigured(row) ? '已设置' : '未设置防出错，存在跑飞风险。点击立即设置'"
+                  placement="top"
+                  :show-after="200"
+                >
+                  <span class="proj-prevent-badge" @click.stop="openPrevent(row)">
+                    <el-icon v-if="isPreventConfigured(row)" class="proj-prevent-badge__ok">
+                      <CircleCheckFilled />
+                    </el-icon>
+                    <span v-else class="proj-prevent-badge__icon" aria-hidden="true"></span>
+                    <span>防出错</span>
+                  </span>
+                </el-tooltip>
+              </div>
               <a class="link ellipsis" :title="row.name" @click="onDetail(row)">{{ row.name }}</a>
               <div class="proj-id">ID：{{ row.campaign_id }}</div>
             </div>
@@ -345,6 +361,14 @@
 
     <!-- 批量修改搜索快投关键词（关键词列表：关键词 / 匹配类型 / 出价 / 操作 + 添加关键词） -->
     <ProjectSearchKeywordDialog v-model="searchKeywordVisible" :projects="batchRows" @confirm="onSearchKeywordConfirm" />
+
+    <!-- 防出错设置：复用「管理 · 项目管理」的编辑项目弹窗，1:1 还原布局与交互 -->
+    <ProjectFormDialog
+      v-model="preventVisible"
+      mode="edit"
+      :row="preventRow"
+      @submit="onPreventSubmit"
+    />
   </div>
 </template>
 
@@ -352,7 +376,7 @@
 import { onMounted, ref, reactive, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { CaretBottom, Close, Delete, Operation, Search } from '@element-plus/icons-vue';
+import { CaretBottom, CircleCheckFilled, Close, Delete, Operation, Search } from '@element-plus/icons-vue';
 import { buildApi, mediaApi } from '@/api/media';
 import CustomMetricDialog from '@/views/media/components/CustomMetricDialog.vue';
 import MaterialPickerDialog from './components/MaterialPickerDialog.vue';
@@ -374,6 +398,7 @@ import ProjectNegativeWordDialog from './components/ProjectNegativeWordDialog.vu
 import ProjectOneClickRaiseDialog from './components/ProjectOneClickRaiseDialog.vue';
 import ProjectRoiCoefficientDialog from './components/ProjectRoiCoefficientDialog.vue';
 import ProjectSearchKeywordDialog from './components/ProjectSearchKeywordDialog.vue';
+import ProjectFormDialog from '@/views/admin/ProjectFormDialog.vue';
 import {
   CL_PROJECTS, OPTIMIZERS, OPT_GOALS, DEEP_OPT_GOALS, DEEP_OPT_MODES,
   ACCOUNT_SUBJECTS, PURPOSES, PROJECT_DELIVERY_MODES, PROJECT_STATUSES, PROJECT_STATUS_TREE, PROJECT_AD_TYPES,
@@ -412,6 +437,11 @@ const negativeWordVisible = ref(false);
 const oneClickRaiseVisible = ref(false);
 const roiCoefficientVisible = ref(false);
 const searchKeywordVisible = ref(false);
+/** 防出错弹窗：复用管理端的编辑项目弹窗；按项目 ID 暂存设置，翻页/筛选后不丢 */
+const preventVisible = ref(false);
+const preventRow = ref(null);
+const preventStore = reactive({});
+const preventConfiguredStore = reactive({});
 const tableRef = ref(null);
 const page = ref(1);
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 });
@@ -653,7 +683,13 @@ async function load() {
     await loadAccounts();
     await applyAccountQuery();
     const res = await buildApi.projects({ media: media.value });
-    all.value = (res.data?.list || []).map((p) => ({ ...p, enabled: p.status === 'enabled', status_detail: projectStatusDetail(p) }));
+    all.value = (res.data?.list || []).map((p) => ({
+      ...p,
+      enabled: p.status === 'enabled',
+      status_detail: projectStatusDetail(p),
+      prevent: preventStore[p.id] || p.prevent,
+      preventConfigured: preventConfiguredStore[p.id] ?? p.preventConfigured ?? hasPreventSetting(p.prevent),
+    }));
     const filtered = applyFilter();
     pagination.total = filtered.length;
     const pageRows = filtered.slice((page.value - 1) * pagination.pageSize, page.value * pagination.pageSize)
@@ -1005,6 +1041,62 @@ function onDetail(record) {
   detailRow.value = record;
   detailVisible.value = true;
 }
+
+// ---------- 防出错设置（复用管理端编辑项目弹窗） ----------
+/** 判断已保存的防出错配置里是否有实际生效的设置 */
+function hasPreventSetting(prevent) {
+  if (!prevent || typeof prevent !== 'object') return false;
+  return Object.values(prevent).some((s) => {
+    if (!s) return false;
+    const rules = Array.isArray(s.rules) ? s.rules : [];
+    return rules.some((r) => r && (String(r.target || '').trim() || String(r.limit || '').trim()))
+      || !!s.forbidOutside
+      || !!s.deepRequired
+      || s.localForbid === 'true'
+      || !!s.blDeepRequired
+      || (Array.isArray(s.blLinks) && s.blLinks.some((l) => String(l?.name || '').trim()));
+  });
+}
+
+function isPreventConfigured(record) {
+  return !!record?.preventConfigured;
+}
+
+function openPrevent(record) {
+  if (!record || record.__total) return;
+  preventRow.value = {
+    id: record.id,
+    name: record.name,
+    remark: record.remark || '',
+    owner: record.owner || '',
+    visibility: 'all',
+    prevent: preventStore[record.id] || record.prevent || {},
+    preventConfigured: isPreventConfigured(record),
+  };
+  preventVisible.value = true;
+}
+
+function onPreventSubmit(payload) {
+  const record = preventRow.value;
+  if (!record) return;
+  const configured = hasPreventSetting(payload.prevent);
+  const next = {
+    remark: payload.remark,
+    owner: payload.owner,
+    prevent: payload.prevent,
+    preventConfigured: configured,
+  };
+  preventStore[record.id] = payload.prevent;
+  preventConfiguredStore[record.id] = configured;
+  Object.assign(record, next);
+  // 同步当前页行与原始列表，项目名称被修改时列表立即生效
+  const current = all.value.find((p) => p.id === record.id);
+  if (current) Object.assign(current, next, { name: payload.name });
+  const row = rows.value.find((p) => p.id === record.id);
+  if (row) Object.assign(row, next, { name: payload.name });
+  preventVisible.value = false;
+  ElMessage.success(configured ? '防出错设置已保存，已生效' : '防出错设置已保存');
+}
 function onDetailToggle(record, enabled) {
   if (!record) return;
   record.status = enabled ? 'enabled' : 'disabled';
@@ -1108,6 +1200,62 @@ onMounted(load);
 /* 表格内链接：项目名称与「详情」统一为蓝色 */
 .table-card .link { color: #2563eb; cursor: pointer; }
 .proj-cell .ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 项目名称上方「防出错」入口，样式与管理·项目管理页角标一致 */
+.proj-prevent-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 2px;
+}
+.proj-prevent-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px 0 0;
+  border: 1px solid #dcdfe6;
+  border-radius: 10px;
+  background: #f5f7fa;
+  color: #909399;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color .15s, color .15s;
+}
+.proj-prevent-badge:hover { border-color: #b7bcc4; color: #606266; }
+/* 已保存且有实际防出错规则：绿色勾圆圈 */
+.proj-prevent-badge__ok {
+  margin: -1px 5px -1px -1px;
+  color: #00b42a;
+  font-size: 20px;
+}
+.proj-prevent-badge__icon {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  margin: -1px 5px -1px -1px;
+  border-radius: 50%;
+  background: #909399;
+}
+.proj-prevent-badge__icon::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 4px;
+  width: 2px;
+  height: 7px;
+  border-radius: 1px;
+  background: #fff;
+}
+.proj-prevent-badge__icon::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 13px;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #fff;
+}
 .proj-id { font-size: 13px; color: #86909c; margin-top: 2px; }
 .total-label { font-size: 15px; font-weight: 600; color: #1d2129; }
 .page :deep(.total-row .el-checkbox) { visibility: hidden; }
