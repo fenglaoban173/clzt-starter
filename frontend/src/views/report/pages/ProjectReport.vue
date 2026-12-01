@@ -8,14 +8,14 @@
     <!-- ============ 筛选区（.report-filter） ============ -->
     <template #before-filter>
       <div class="report-filter">
-        <!-- 数据维度（线上只有一个「智投项目」选项；收起时保留这一行） -->
+        <!-- 数据维度（行粒度为媒体项目 project_id；智投项目仅作筛选/关联列） -->
         <ReportFilterRow
           label="数据维度："
           :collapse-text="filterCollapsed ? '展开筛选配置' : ''"
           @toggle-collapse="filterCollapsed = !filterCollapsed"
         >
           <el-radio-group v-model="dimension" class="report-radio-group" size="small">
-            <el-radio-button value="智投项目">智投项目</el-radio-button>
+            <el-radio-button value="巨量项目">巨量项目</el-radio-button>
           </el-radio-group>
         </ReportFilterRow>
 
@@ -221,6 +221,7 @@ import {
   PARTNER_OPTIONS,
   DEPT_OPTIONS,
   PROJECT_OPTIONS,
+  MEDIA_PROJECT_OPTIONS,
   ADVERTISER_OPTIONS,
   RELATION_DIM_PROJECT,
   projectRows,
@@ -252,13 +253,20 @@ const ATTRIBUTION_OPTIONS = [
 ];
 
 // 线上实测列宽
-const COLUMN_WIDTH = { date: 135, project_name: 766 };
+const COLUMN_WIDTH = { date: 135, project_name: 520 };
 
-// 筛选维度下拉（线上顺序：智投项目 / 账户 / 媒体 / 部门 / 人员 / 合作商）
+// 筛选维度下拉（线上顺序：巨量项目 / 智投项目 / 账户 / 媒体 / 部门 / 人员 / 合作商）
 const FILTER_DEFS = [
   {
-    key: 'project',
-    field: 'project',
+    key: 'project_id',
+    field: 'project_id',
+    label: '巨量项目',
+    placeholder: '请选择巨量项目',
+    options: MEDIA_PROJECT_OPTIONS.map((p) => ({ label: `${p.name}（${p.id}）`, value: p.id })),
+  },
+  {
+    key: 'zt_project',
+    field: 'zt_project',
     label: '智投项目',
     placeholder: '请选择智投项目',
     options: PROJECT_OPTIONS,
@@ -307,7 +315,7 @@ const ADD_FILTER_OPTIONS = FILTER_DEFS.map((d) => d.label);
 // ---------- 页面状态 ----------
 const period = ref('汇总');
 const dateRange = ref(todayRange());
-const dimension = ref('智投项目');
+const dimension = ref('巨量项目');
 const filterCollapsed = ref(false);
 const tableCollapsed = ref(false);
 const relation = ref([]);
@@ -323,12 +331,19 @@ const exportVisible = ref(false);
 const selectedMetrics = ref([...(REPORT_METRIC_DEFAULT_SELECTED.project || [])]);
 
 // ---------- 表格列 ----------
-// 基础列：时间 + 智投项目；其余由「自定义指标」决定
+// 基础列：时间 + 巨量项目（名称与 project_id）；智投项目通过关联维度显示
 const baseColumns = computed(() => [
   { prop: 'date', label: '时间', width: COLUMN_WIDTH.date, sortable: true, tip: TIPS.time },
   {
+    prop: 'project_id',
+    label: '巨量项目 ID',
+    width: 160,
+    sortable: false,
+    tip: TIPS.projectName,
+  },
+  {
     prop: 'project_name',
-    label: '智投项目',
+    label: '巨量项目',
     width: COLUMN_WIDTH.project_name,
     tip: TIPS.projectName,
   },
@@ -349,6 +364,8 @@ const metricColumns = computed(() =>
 
 // 关联维度：线上勾选后表格会多出对应列（如「部门」「媒体」「人员」「账户」「合作商」「账户备注」）
 const RELATION_COLUMN_MAP = {
+  巨量项目ID: { prop: 'project_id', width: 160 },
+  智投项目: { prop: 'zt_project', width: 160 },
   部门: { prop: 'dept', width: 160 },
   媒体: { prop: 'media', width: 160 },
   人员: { prop: 'staff', width: 140 },
@@ -387,10 +404,14 @@ function metricDesc(name) {
 // ---------- 表格行 ----------
 const rows = computed(() => {
   const list = projectRows().map((r, i) => {
+    const mediaProject = MEDIA_PROJECT_OPTIONS[i % MEDIA_PROJECT_OPTIONS.length];
     const row = {
       ...r,
       date: dateLabelFor(i),
-      project: PROJECT_OPTIONS[i % PROJECT_OPTIONS.length],
+      project_id: mediaProject.id,
+      project_name: mediaProject.name,
+      zt_project: mediaProject.zt,
+      project: mediaProject.zt,
       account: ADVERTISER_OPTIONS[i % ADVERTISER_OPTIONS.length],
       media: MEDIA_OPTIONS[(i % 4) + 1].label,
       dept: DEPT_OPTIONS[i % DEPT_OPTIONS.length],

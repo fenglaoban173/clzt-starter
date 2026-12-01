@@ -26,6 +26,16 @@ export const DEPT_OPTIONS = ['知乎小说', '漫剧端原生', 'soul', '百度�
 
 export const PROJECT_OPTIONS = ['知乎小说', '漫剧端原生', 'soul', '百度文库'];
 
+// 项目报表以媒体项目 project_id 为行粒度；智投项目只作为关联/筛选维度。
+export const MEDIA_PROJECT_OPTIONS = [
+  { id: '12081360003', name: '知乎小说-巨量-短剧-001', zt: '知乎小说' },
+  { id: '12081360006', name: '漫剧端原生-巨量-001', zt: '漫剧端原生' },
+  { id: '12081360009', name: 'soul-巨量-应用-001', zt: 'soul' },
+  { id: '12081360012', name: '百度文库-巨量-001', zt: '百度文库' },
+  { id: '12081360015', name: '知乎小说-巨量-短剧-002', zt: '知乎小说' },
+  { id: '12081360018', name: '漫剧端原生-巨量-002', zt: '漫剧端原生' },
+];
+
 export const PRODUCT_OPTIONS = ['未知产品', '测试商品', '测试安卓应用(android)'];
 
 export const ADVERTISER_OPTIONS = [
@@ -72,7 +82,7 @@ export const STAFF_OPTIONS = ['黄莹曦', '马学泰', '张浩', '王研', '张
 // 账户报表「关联维度」下拉
 export const RELATION_DIM_ACCOUNT = ['媒体', '优化师', '合作商', '部门', '智投项目', '商品', '账户主体', '账户备注'];
 // 项目报表「关联维度」下拉
-export const RELATION_DIM_PROJECT = ['部门', '媒体', '人员', '账户', '合作商', '账户备注'];
+export const RELATION_DIM_PROJECT = ['巨量项目ID', '智投项目', '部门', '媒体', '人员', '账户', '合作商', '账户备注'];
 // 广告报表「关联维度」下拉
 export const RELATION_DIM_AD = ['媒体', '优化师', '合作商', '部门', '产品', '智投项目', '账户主体', '账户备注'];
 // 组件报表「关联维度」下拉
@@ -288,14 +298,25 @@ export function accountRows() {
   });
 }
 
-/** 项目报表行 */
+/** 项目报表行：行粒度 = 媒体项目 project_id */
 export function projectRows() {
   const [s, e] = todayRange();
   const label = dateRangeLabel(s, e);
   return buildRows({
     count: 12, seed: 23, fields: [
       { key: 'date', build: () => label },
-      { key: 'project_name', build: (r, i) => PROJECT_OPTIONS[i % PROJECT_OPTIONS.length] },
+      {
+        key: 'project_id',
+        build: (r, i) => MEDIA_PROJECT_OPTIONS[i % MEDIA_PROJECT_OPTIONS.length].id,
+      },
+      {
+        key: 'project_name',
+        build: (r, i) => MEDIA_PROJECT_OPTIONS[i % MEDIA_PROJECT_OPTIONS.length].name,
+      },
+      {
+        key: 'zt_project',
+        build: (r, i) => MEDIA_PROJECT_OPTIONS[i % MEDIA_PROJECT_OPTIONS.length].zt,
+      },
       { key: 'stat_cost', build: (r) => +(r() * 400000 + 2000).toFixed(2) },
     ],
   });
