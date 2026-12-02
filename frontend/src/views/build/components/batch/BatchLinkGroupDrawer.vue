@@ -1,6 +1,6 @@
 <template>
   <!-- 线上「选择巨量后台监测链接组」抽屉（图1）：
-   *   卡片标题「选择监测链接组」+ 右上三按钮：多账户新建(主) / 清空所有资产 / 多账户快速选择；
+   *   卡片标题「选择监测链接组」+ 右上两按钮：清空所有资产 / 多账户快速选择；
    *   三栏：左 账户列表(名称+ID，行尾刷新⊙，当前项浅蓝) | 中 搜索+查询 / 项目数+刷新+快速选择 / 仅看关联数为0 /
    *        树形表（监测链接组名称⇅ | 类型 | 关联项目数⇅，分组行加粗 url 可展开，子行带勾选）| 右 已选：N/1 + 清空◌；
    *   底部 取消 / 确定。每个账户单选 1 条。 -->
@@ -18,7 +18,6 @@
         <div class="lg__head">
           <span class="lg__title">选择监测链接组</span>
           <div class="lg__actions">
-            <el-button type="primary" size="small" @click="onCreate">多账户新建</el-button>
             <el-button size="small" @click="clearAll">清空所有资产</el-button>
             <el-button size="small" @click="quickPickAll">多账户快速选择</el-button>
           </div>
@@ -204,7 +203,6 @@ function quickPickAll() {
   picked.value = next;
   ElMessage.success(`已为 ${next.length} 个账户各选择 1 个监测链接组`);
 }
-function onCreate() { ElMessage.success('已跳转至「新建监测链接组」（原型模拟）'); }
 
 watch(() => props.modelValue, (v) => {
   if (!v) return;
