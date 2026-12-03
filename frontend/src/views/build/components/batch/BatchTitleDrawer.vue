@@ -437,7 +437,7 @@
         </div>
       </div>
 
-      <!-- 二级弹窗（2026-11-27 线上取证新增，见 capture/online-title/SOURCE-FINDINGS.md） -->
+      <!-- 二级弹窗（2026-11-27 线上取证新增，基准结论见 spec/title.spec.js） -->
       <BatchTitlePackageDialog
         v-model="pkgDialogVisible"
         :mode="pkgDialogMode"
@@ -653,7 +653,7 @@ const dynRuleCount = computed(() => ((form && form.titles && form.titles.dyn_rul
 
 /* ==================================================================
  * 【2026-11-27 线上取证新增】二级弹窗的状态与交互
- * 证据：capture/online-title/SOURCE-FINDINGS.md §4 / §5
+ * 基准：spec/title.spec.js（线上取证结论已并入该 spec 的源码级发现与 dynamicRuleEditor 定义）
  * ================================================================== */
 
 /** 线上 maxTitleCount 默认 10（每个标题包最多几个标题） */

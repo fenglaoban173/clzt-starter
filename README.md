@@ -72,7 +72,6 @@ npm run preview  # 本地预览已生成的静态文件，默认端口 4173
 ```text
 clzt-starter/
 ├── .github/workflows/deploy.yml  # GitHub Pages 自动构建与部署
-├── capture/                      # 页面采集资料和实现对照截图，不参与应用运行
 ├── frontend/
 │   ├── public/                   # 静态资源和下载模板
 │   ├── src/
