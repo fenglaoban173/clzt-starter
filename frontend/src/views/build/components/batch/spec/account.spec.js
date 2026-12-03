@@ -1,7 +1,7 @@
 /**
  * 选择媒体账户 —— 线上 cl.mobgi.com「批量新建（巨量）」→ 配置行「媒体账户 / 更改」
  *
- * 线上基准（2026-11-26 实测，storage_state=C:/tmp/rpt_auth.json）：
+ * 线上基准（2026-11-26 实测，复用线上采集会话登录态）：
  *   el-dialog.cl-dialog--large  1136×725  垂直居中
  *   header 51px(padding 16px 32px) / body 600px(padding 24px 32px) / footer 74px(padding 11px 32px 30px)
  *   筛选：智投项目 / 账户主体 / 开发者（标签在外 + 下拉 169px + ⨯）

@@ -4,16 +4,15 @@
  * 线上取证（只读，未点任何「提交 / 删除 / 保存策略组 / 全部提交审核」）：
  *   https://cl.mobgi.com/promotion/ad/toutiao/smart-assistant/batch
  *   → 选择任务 → 单选 → 确认 → 页面回显 → 首列（第 1 列）「编辑」→ .cl-drawer
- * 采集脚本：C:/tmp/verify/spec/px_dep2.py（结构 + 依赖实测）、px_extra.py（补采 3 个状态）
- * 采集产物：C:/tmp/verify/spec/online/
- *   project_drawer.html    抽屉完整 outerHTML
- *   project_tree.json      分区 / 字段 / 选项 / 几何
- *   project_meta.json      computed style（外壳 / 标题条 / 卡片 / 浮层）
- *   project_snap_base.json 默认态字段快照
- *   project_deps.json      25 个选项逐个切换 → 出现 / 消失 / 置灰
- *   state_search_ad.json   广告类型=搜索广告 态
- *   state_asset_on.json    资产组=启用 态
- *   state_max_convert.json 竞价策略=最大转化 态
+ * 采集产物（原始快照随本地采集工作区归档，未纳入仓库；结构 + 依赖实测由 px_dep2.py 采集、px_extra.py 补采 3 个状态）：
+ *   抽屉完整 outerHTML
+ *   分区 / 字段 / 选项 / 几何
+ *   computed style（外壳 / 标题条 / 卡片 / 浮层）
+ *   默认态字段快照
+ *   25 个选项逐个切换 → 出现 / 消失 / 置灰
+ *   广告类型=搜索广告 态
+ *   资产组=启用 态
+ *   竞价策略=最大转化 态
  *
  * 依赖语义与求值器见 spec/resolve.js（isVisible / isDisabled / bubbleText / optionBubbleText）。
  * 本 spec 额外用到的声明式能力（同样声明在本文件内，不散落到组件里）：

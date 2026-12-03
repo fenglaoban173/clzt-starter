@@ -2,7 +2,7 @@
   <!--
     落地页抽屉（1:1 复刻线上 cl.mobgi.com「程序化批量/巨量广告」→ 落地页列底「编辑」）
 
-    线上基准（2026-11-26 实测，1920×1080；证据 C:/tmp/verify/diff/）：
+    线上基准（2026-11-26 实测，1920×1080；几何与样式基准见 spec/landing.spec.js 头部）：
       外壳  .cl-drawer  x=904 y=0 w=1016 h=1080  右侧固定  底色 #f0f2f5  阴影 -8px 0 8px #0003
       头部  .drawer-header  x=904 y=0 w=1016 h=49  白底  padding 0 16px  下边框 1px #e8eaec
             头部标题 .header-title「选择落地页」16px/700/#333 lh48

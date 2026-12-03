@@ -4,9 +4,8 @@
  * 线上：https://cl.mobgi.com/promotion/ad/toutiao/smart-assistant/batch
  *   → 预览表第 5 列「落地页」→「编辑」（表格第 5 个「编辑」按钮）
  *
- * 线上实测（2026-11-26 实测，1920×1080 视口，证据见 C:/tmp/verify/diff/）：
- *   diff/media_probe_online.json / diff/state_probe_online.json / diff/focus2_online.json
- *   diff/iconfont_glyphs.json（线上 iconfont 字形 → 内联 SVG）
+ * 线上实测（2026-11-26 实测，1920×1080 视口；原始探针快照随本地采集工作区归档，未纳入仓库）：
+ *   几何探针（外壳/头部/内容/底部四区）+ iconfont 字形（线上字形 → 内联 SVG）
  *
  *   外壳  .cl-drawer  x=904 w=1016 h=1080  右侧固定  底色 #f0f2f5  阴影 -8px 0 8px #0003
  *   头部  .drawer-header  x=904 y=0 w=1016 h=49  白底  padding 0 16px  下边框 1px #e8eaec

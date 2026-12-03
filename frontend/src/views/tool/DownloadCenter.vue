@@ -55,7 +55,7 @@
  * 工具 · 系统工具 · 下载中心
  * 线上：https://cl.mobgi.com/assist/systemtools/download
  *
- * 采集自线上 DOM / computed style（C:/tmp/nw/T2_下载中心.json、线上探针 + 逐项对拍）：
+ * 采集自线上 DOM / computed style（线上探针 + 逐项对拍；原始采集快照随本地采集工作区归档，未纳入仓库）：
  *   - 工具条 .mg-filter-wrapper.cl-filter：padding 12px 16px、高 53px、背景 #fff
  *     关键词输入 188×29（内层 12px #606266，左内边距 15px）+ 后缀放大镜 32×28 块 #333
  *     + 清空（12px #197afb，左外边距 12px）

@@ -6,12 +6,12 @@
  *   → 选择任务 → 单选第 4 条 → 确认 → 广告信息列（第 2 列）「编辑」
  *   ※ 只有第 4 条起的任务才会渲染全部 7 个分区（前 3 条没有「直达链接」「广告预算与出价」）
  *
- * 采集产物（本次同构对拍）：
- *   C:/tmp/verify/diff/adparity_online.json   —— 字段树 / 24 个选项切换后的快照 / hover 气泡
- *   C:/tmp/verify/diff/adstyle_online.json     —— 控件级 computed style + 几何
- *   C:/tmp/verify/diff/adsel_online.json       —— 按选择器取样式（alert / card / table / 预估卡 …）
- *   C:/tmp/verify/diff/adhover_online.json      —— popover 文案（懒渲染后回读）
- *   C:/tmp/verify/diff/adprobe4_online.json     —— 「选择抖音号」label 尾部 ⓘ 的气泡文案
+ * 同构对拍维度（本次采集的原始快照随本地采集工作区归档，未纳入仓库）：
+ *   字段树 / 24 个选项切换后的快照 / hover 气泡
+ *   控件级 computed style + 几何
+ *   按选择器取样式（alert / card / table / 预估卡 …）
+ *   popover 文案（懒渲染后回读）
+ *   「选择抖音号」label 尾部 ⓘ 的气泡文案
  *
  * 依赖语义与求值器见 spec/resolve.js（isVisible / isDisabled / bubbleText / optionBubbleText）。
  * 本 spec 额外用到四个 resolve.js 未覆盖的声明式能力（同样在本文件内声明，勿散落到组件里）：

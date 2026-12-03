@@ -1,5 +1,5 @@
 /* 报表模块 mock 数据 —— 选项与字段严格对齐线上采集结果
- * 来源：cl.mobgi.com/report/* 逐页 DOM 采集（C:/tmp/rpt/*_detail.json）
+ * 来源：cl.mobgi.com/report/* 逐页 DOM 采集（原始采集快照随本地采集工作区归档，未纳入仓库）
  */
 
 // ---------- 通用选项（线上实测） ----------

@@ -1,5 +1,5 @@
 /* 通用业务页样式 —— 对齐智投标准版「任务 / 工具 / 管理」三个模块
- * 采集依据：线上 cl.mobgi.com 的 DOM + computed style（见 C:/tmp/nw/*.json）
+ * 采集依据：线上 cl.mobgi.com 的 DOM + computed style（原始采集快照随本地采集工作区归档，未纳入仓库）
  *   - 主色 #197afb（el-button--primary 实测 rgb(25,122,251)）
  *   - 筛选下拉 169×28（el-select--small），前置 label 13px #333
  *   - 关键词输入 188×29（el-input--small + 后缀放大镜）

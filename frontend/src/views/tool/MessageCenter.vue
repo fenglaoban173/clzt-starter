@@ -136,7 +136,7 @@
  * 工具 · 系统工具 · 消息中心
  * 线上：https://cl.mobgi.com/assist/letter/list
  *
- * 采集自线上 DOM / computed style（C:/tmp/nw/T3_消息中心.json、线上探针 + 截图 + 逐项对拍）：
+ * 采集自线上 DOM / computed style（线上探针 + 截图 + 逐项对拍；原始采集快照随本地采集工作区归档，未纳入仓库）：
  *   - 横幅 el-alert.bind-notification-banner：bg rgb(245,247,250)、border rgb(217,226,242)、
  *     radius 4px、h 40px、margin 8px、padding 0 12px、font-size 16px；
  *     实心圆感叹号图标 14×14 rgb(22,119,255)；

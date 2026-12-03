@@ -1,7 +1,7 @@
 <template>
   <!--
     顶栏右侧「消息铃铛」下拉 —— 1:1 复刻线上智投广告平台（cl.mobgi.com）
-    线上依据：C:/tmp/nw/X_bell3.json（面板 outerHTML）、C:/tmp/nw/W_dl_delete.png（截图）、
+    线上依据：面板 outerHTML 与下拉展开截图（原始采集快照随本地采集工作区归档，未纳入仓库）、
              线上 layout-Dt7RUnVm.css / element-wY2YVDb4.css 中的原始样式（已提取核对）。
     交互：hover 展开（线上为 svg mouseover 触发、placement top-end 被 popper 翻转成 bottom-end，
           此处按规格书用 trigger="hover" + placement="bottom-end"）；
