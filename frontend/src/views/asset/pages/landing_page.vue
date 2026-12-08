@@ -526,36 +526,7 @@
       </template>
     </el-dialog>
 
-    <!-- ⑦ 同步落地页 弹窗（线上：小牛电商授权型） -->
-    <el-dialog
-      v-model="syncVisible"
-      title="同步落地页"
-      width="560px"
-      top="18vh"
-      :close-on-click-modal="false"
-      append-to-body
-    >
-      <div class="lp-sync">
-        <div class="lp-sync__head">
-          <span class="lp-sync__logo">牛</span>
-          <span class="lp-sync__name">小牛电商</span>
-          <a class="lp-sync__auth" @click="onSyncAuth">去授权</a>
-        </div>
-        <p class="lp-sync__desc">同步小牛电商落地页到智投，可以直接选用CID链接搭建广告</p>
-        <p class="lp-sync__note">
-          只能同步2月1号后新建的链接，仅支持同步拼多多商品的巨量广告链接，包括一跳落地页链接、直达链接、监测链接；已经同步的链接，不会重复同步
-        </p>
-      </div>
-      <template #footer>
-        <div class="dialog-footer lp-dialog-footer-ops">
-          <el-checkbox v-model="syncAuto" class="lp-sync__auto">若小牛电商上新，自动同步链接到智投</el-checkbox>
-          <el-button plain @click="syncVisible = false">取 消</el-button>
-          <el-button type="primary" disabled>开始同步</el-button>
-        </div>
-      </template>
-    </el-dialog>
-
-    <!-- ⑧ 批量修改关联媒体账户 弹窗 -->
+    <!-- ⑦ 批量修改关联媒体账户 弹窗 -->
     <el-dialog
       v-model="batchAccountVisible"
       title="修改关联媒体账户"
@@ -582,7 +553,7 @@
       </template>
     </el-dialog>
 
-    <!-- ⑨ 批量修改智投项目 弹窗 -->
+    <!-- ⑧ 批量修改智投项目 弹窗 -->
     <el-dialog
       v-model="batchProjectVisible"
       title="修改智投项目"
@@ -793,7 +764,6 @@ const TAB_BUTTONS = {
   第三方落地页: [
     { key: 'create', text: '新建落地页', width: 120 },
     { key: 'import', text: '批量导入落地页', width: 133 },
-    { key: 'sync', text: '同步落地页', width: 120 },
   ],
 };
 
@@ -989,10 +959,6 @@ const dialogTitle = computed(() => {
   return `${editing.value ? '编辑' : '新建'}${base}`;
 });
 
-/* ------------------------------ 同步落地页（小牛电商） ------------------------------ */
-const syncVisible = ref(false);
-const syncAuto = ref(false);
-
 /* ------------------------------ 批量修改弹窗 ------------------------------ */
 const batchAccountVisible = ref(false);
 const batchAccount = ref('');
@@ -1058,7 +1024,6 @@ function clearFilter(key) {
 function onToolbarButton(b) {
   if (b.key === 'create') { openCreate(); return; }
   if (b.key === 'import') { importVisible.value = true; return; }
-  if (b.key === 'sync') { syncVisible.value = true; return; }
   ElMessage.info(`原型：${b.text}`);
 }
 
@@ -1073,8 +1038,6 @@ function onDownloadTemplate() {
 }
 /** 选择导入文件（原型） */
 function onPickImportFile() { ElMessage.info('原型：请选择 xls 落地页文件'); }
-/** 同步弹窗：去授权（原型） */
-function onSyncAuth() { ElMessage.info('原型：跳转小牛电商授权页'); }
 
 /* ---------- 批量导入落地页（线上 el-dialog「导入第三方落地页」，宽 800px，4 字段） ---------- */
 const importVisible = ref(false);
@@ -1494,19 +1457,6 @@ function onNameInput() {
 .lp-field-tip { margin-top: 4px; font-size: 12px; color: #909399; }
 .lp-field-tip--warn { color: #e68a00; }
 .lp-field-tip-inline { margin-left: 8px; font-size: 12px; color: #909399; }
-
-/* ---------- 同步落地页弹窗（小牛电商） ---------- */
-.lp-sync__head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-.lp-sync__logo {
-  width: 32px; height: 32px; border-radius: 8px; background: #197afb; color: #fff;
-  display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600;
-}
-.lp-sync__name { font-size: 15px; font-weight: 500; color: #333; }
-.lp-sync__auth { margin-left: 4px; font-size: 13px; color: #197afb; cursor: pointer; }
-.lp-sync__desc { font-size: 14px; color: #303133; margin-bottom: 10px; }
-.lp-sync__note { font-size: 12px; color: #909399; line-height: 1.7; }
-.lp-sync__auto { margin-right: 16px; }
-.lp-dialog-footer-ops { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
 
 /* ---------- 批量修改弹窗 ---------- */
 .lp-batch-edit__count { font-size: 13px; color: #606266; margin-bottom: 14px; }

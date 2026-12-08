@@ -402,20 +402,77 @@ function dashRangeLabel(dateStr) {
   return `${dateStr} 00:00:00 ~ 23:00:00`;
 }
 
-function dashPeriods(date) {
-  if (date === 'yesterday') return { cur: 'yesterday', prev: 'dayBefore', hourly: true };
-  if (date === 'last7') return { cur: 'last7', prev: 'last7prev', hourly: false };
-  return { cur: 'today', prev: 'yesterday', hourly: true };
+// 查询周期 → 本期 / 上期日期范围（口径与首页各分布卡片的周期选项一致）
+// hourly=true 表示单日（今天 / 昨天），趋势按小时展示；其余按天展示
+// 上期默认是本期整体往前平移相同天数；「本月 / 上月」按自然月对齐
+function dashPeriodRange(date) {
+  const today = dayjs().startOf('day');
+  const range = (start, end, prevStart, prevEnd) => {
+    const days = end.diff(start, 'day') + 1;
+    return {
+      start,
+      end,
+      days,
+      hourly: false,
+      prevStart: prevStart || start.subtract(days, 'day'),
+      prevEnd: prevEnd || end.subtract(days, 'day'),
+    };
+  };
+  // 周一为一周起点
+  const monday = today.subtract((today.day() + 6) % 7, 'day');
+  if (date === 'yesterday') {
+    const d = today.subtract(1, 'day');
+    return { start: d, end: d, days: 1, hourly: true, prevStart: d.subtract(1, 'day'), prevEnd: d.subtract(1, 'day') };
+  }
+  if (date === 'past7') return range(today.subtract(7, 'day'), today.subtract(1, 'day'));
+  if (date === 'past30') return range(today.subtract(30, 'day'), today.subtract(1, 'day'));
+  if (date === 'thisWeek') return range(monday, today);
+  if (date === 'lastWeek') return range(monday.subtract(7, 'day'), monday.subtract(1, 'day'));
+  if (date === 'thisMonth') {
+    // 上期 = 上月同期（1 号起同样天数，上月天数不足时截到月末）
+    const start = today.startOf('month');
+    const prevStart = start.subtract(1, 'month');
+    const prevEnd = prevStart.add(today.date() - 1, 'day');
+    return range(start, today, prevStart, prevEnd.isAfter(prevStart.endOf('month')) ? prevStart.endOf('month') : prevEnd);
+  }
+  if (date === 'lastMonth') {
+    const start = today.startOf('month').subtract(1, 'month');
+    const prevStart = start.subtract(1, 'month');
+    return range(start, start.endOf('month'), prevStart, prevStart.endOf('month'));
+  }
+  const y = today.subtract(1, 'day');
+  return { start: today, end: today, days: 1, hourly: true, prevStart: y, prevEnd: y }; // 今天
 }
 
-function dashSeriesValues(key, mediaFactor, metricFactor) {
-  let raw = [];
-  if (key === 'today') raw = dashScaleTo(dashHourly.today, DASH_ALL_COST);
-  else if (key === 'yesterday') raw = dashHourly.yesterday;
-  else if (key === 'dayBefore') raw = dashHourly.dayBefore;
-  else if (key === 'last7') raw = dashDaily7;
-  else if (key === 'last7prev') raw = dashDaily7Prev;
-  return raw.map((v) => +(v * mediaFactor * metricFactor).toFixed(2));
+// 字符串哈希 → [0,1) 的确定性伪随机，保证同一天每次刷新取值一致
+function dashHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+// 日粒度消耗：近 14 天用固定值，更早的日期按日期哈希生成（38,000 ~ 64,000）
+function dashDailyCost(d) {
+  const daysAgo = dayjs().startOf('day').diff(d.startOf('day'), 'day');
+  const idx = 13 - daysAgo;
+  if (idx >= 0) return [...dashDaily7Prev, ...dashDaily7][idx];
+  return Math.round(38000 + dashHash(d.format('YYYY-MM-DD')) * 26000);
+}
+
+function dashDaysBetween(start, end) {
+  const n = end.diff(start, 'day') + 1;
+  return Array.from({ length: n }, (_, i) => start.add(i, 'day'));
+}
+
+// 单日小时曲线：今天按概览口径等比缩放，昨天 / 前天用固定值
+function dashHourlyOf(d) {
+  const today = dayjs().startOf('day');
+  if (d.isSame(today)) return dashScaleTo(dashHourly.today, DASH_ALL_COST);
+  if (d.isSame(today.subtract(1, 'day'))) return dashHourly.yesterday;
+  return dashHourly.dayBefore;
 }
 
 function dashProjectFactor(projectId) {
@@ -442,14 +499,7 @@ function dashProjectPeriodFactor(date) {
 
 // 各周期覆盖的天数（分布类卡片按周期折算用）
 function dashPeriodDays(date) {
-  const now = dayjs();
-  if (date === 'past7') return 7;
-  if (date === 'past30') return 30;
-  if (date === 'thisWeek') return now.day() === 0 ? 7 : now.day();
-  if (date === 'thisMonth') return now.date();
-  if (date === 'lastMonth') return now.subtract(1, 'month').daysInMonth();
-  if (date === 'lastWeek') return 7;
-  return 1; // 今天 / 昨天
+  return dashPeriodRange(date).days;
 }
 
 // 金额保留 2 位小数，计数类指标取整
@@ -474,12 +524,29 @@ function dashDist(items, metricKey) {
 export const dashboardApi = {
   // 看板整体数据（概览 + 趋势 + 项目分布 + 媒体分布）
   async load(params = {}) {
-    const { media = 'all', date = 'today', metric = 'cost', project = 'all', projectDate = 'lastWeek', mediaDate = 'today' } = params;
+    const {
+      media = 'all',
+      date = 'today',
+      overviewDate = date,
+      metric = 'cost',
+      project = 'all',
+      projectDate = 'lastWeek',
+      mediaDate = 'today',
+    } = params;
     const base = dashBaseOf(media);
-    const m = dashMetricsOf(base);
     const cmp = dashCompare[media] || dashCompare.all;
+    // 概览与趋势的查询日期互相独立：概览用 overviewDate，趋势用 date
+    const overviewPeriod = dashPeriodRange(overviewDate);
+    const period = dashPeriodRange(date);
 
-    // 概览指标（含环比 / 同时段环比，mock 固定值）
+    // 概览指标（含环比 / 同时段环比，mock 固定值）：
+    // 计数类指标（消耗 / 展示 / 点击 / 转化）按周期天数累加，比率类（CPM / 转化成本 / 转化率）不随天数变化
+    const m = dashMetricsOf({
+      cost: base.cost * overviewPeriod.days,
+      show: base.show * overviewPeriod.days,
+      click: base.click * overviewPeriod.days,
+      convert: base.convert * overviewPeriod.days,
+    });
     const overview = DASH_METRICS.map((def) => ({
       ...def,
       value: m[def.key],
@@ -487,33 +554,42 @@ export const dashboardApi = {
       same: cmp[def.key].same,
     }));
 
-    // 趋势：本期 vs 上期
-    const p = dashPeriods(date);
-    const today = dayjs();
-    const curDate = date === 'yesterday' ? today.subtract(1, 'day') : today;
-    const prevDate = date === 'yesterday' ? today.subtract(2, 'day') : today.subtract(1, 'day');
+    // 趋势：本期 vs 上期（范围见 dashPeriodRange）
     const mediaFactor = media === 'all' || !dashMediaBase[media] ? 1 : dashMediaBase[media].cost / DASH_ALL_COST;
-    const metricFactor = metric === 'cost' || !m.cost ? 1 : m[metric] / m.cost;
+    const baseMetrics = dashMetricsOf(base);
+    const metricFactor = metric === 'cost' || !baseMetrics.cost ? 1 : baseMetrics[metric] / baseMetrics.cost;
     const projectFactor = dashProjectFactor(project);
+    const seriesFactor = mediaFactor * projectFactor * metricFactor;
 
     let curLabels = [];
     let prevLabels = [];
     let curName = '';
     let prevName = '';
-    if (p.hourly) {
+    let curRaw = [];
+    let prevRaw = [];
+    if (period.hourly) {
+      const curDate = period.start;
+      const prevDate = period.prevStart;
       curLabels = dashHourLabels(curDate.format('YYYY-MM-DD'));
       prevLabels = dashHourLabels(prevDate.format('YYYY-MM-DD'));
       curName = dashRangeLabel(curDate.format('YYYY-MM-DD'));
       prevName = dashRangeLabel(prevDate.format('YYYY-MM-DD'));
+      curRaw = dashHourlyOf(curDate);
+      prevRaw = dashHourlyOf(prevDate);
     } else {
-      curLabels = Array.from({ length: 7 }, (_, i) => today.subtract(6 - i, 'day').format('MM-DD'));
-      prevLabels = Array.from({ length: 7 }, (_, i) => today.subtract(13 - i, 'day').format('MM-DD'));
-      curName = `${today.subtract(6, 'day').format('YYYY-MM-DD')} ~ ${today.format('YYYY-MM-DD')}`;
-      prevName = `${today.subtract(13, 'day').format('YYYY-MM-DD')} ~ ${today.subtract(7, 'day').format('YYYY-MM-DD')}`;
+      const curDays = dashDaysBetween(period.start, period.end);
+      const prevDays = dashDaysBetween(period.prevStart, period.prevEnd);
+      curLabels = curDays.map((d) => d.format('MM-DD'));
+      prevLabels = prevDays.map((d) => d.format('MM-DD'));
+      curName = `${period.start.format('YYYY-MM-DD')} ~ ${period.end.format('YYYY-MM-DD')}`;
+      prevName = `${prevDays[0].format('YYYY-MM-DD')} ~ ${prevDays[prevDays.length - 1].format('YYYY-MM-DD')}`;
+      // 本期等比缩放，使曲线合计等于「全部媒体」该周期的消耗口径
+      curRaw = dashScaleTo(curDays.map(dashDailyCost), DASH_ALL_COST * period.days);
+      prevRaw = prevDays.map(dashDailyCost);
     }
 
-    const curData = dashSeriesValues(p.cur, mediaFactor * projectFactor, metricFactor);
-    const prevData = dashSeriesValues(p.prev, mediaFactor * projectFactor, metricFactor);
+    const curData = curRaw.map((v) => +(v * seriesFactor).toFixed(2));
+    const prevData = prevRaw.map((v) => +(v * seriesFactor).toFixed(2));
     const trendMax = Math.max(...curData, ...prevData, 0);
 
     // 项目分布（mock 项目口径：未知项目 / 知乎小说 / soul / 百度文库）

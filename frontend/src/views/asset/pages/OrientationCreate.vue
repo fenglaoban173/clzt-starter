@@ -158,7 +158,6 @@ const FIELDS = [
   { key: 'company', label: '企业名称', type: 'select', required: true, options: COMPANY_OPTIONS },
   { key: 'adType', label: '广告类型', type: 'radio', options: ['所有广告', '搜索广告'] },
   { key: 'pkgType', label: '定向包类型', type: 'select', required: true, options: PACKAGE_TYPES },
-  { key: 'product', label: '产品（选填）', type: 'select', options: ['测试商品', '测试安卓应用(android)'] },
   { key: 'range', label: '投放范围', type: 'radio', required: true, options: ['默认', '穿山甲'] },
   { key: 'region', label: '地域', type: 'radio', options: ['不限', '按行政区划', '按商圈'],
     sub: { show: (v) => v === '按行政区划', title: '选择省份（可多选，市级联后续选择）', options: PROVINCE_OPTIONS, placeholder: '原型占位：线上为省 → 市两级级联多选；按商圈为商圈名称搜索' } },
@@ -215,7 +214,7 @@ const JY_FIELDS = [
 /** 表单初值 */
 const form = reactive({
   name: '', desc: '', crossSubject: '不启用', project: '', company: '', adType: '所有广告',
-  pkgType: '', product: '', range: '默认', region: '不限', gender: '不限', age: '不限',
+  pkgType: '', range: '默认', region: '不限', gender: '不限', age: '不限',
   customAudience: '不限', interest: '不限', talent: '不限', mediaOrient: '不限', orientLogic: '定向',
   platform: '不限', brand: '不限', device: '不限', network: '不限', article: '不限',
   carrier: '不限', newUser: '不限', price: '不限', smartBid: '不启用', installed: '不限',

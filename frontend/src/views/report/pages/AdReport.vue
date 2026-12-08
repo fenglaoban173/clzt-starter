@@ -1,7 +1,7 @@
 <template>
   <!-- 广告报表 —— 线上 cl.mobgi.com/report/ad-report 1:1 复刻
    * 页头：广告报表 + 分日/分月/汇总（默认汇总）+ 日期区间
-   * 筛选：媒体 / 数据维度 / 筛选维度（11 个组合盒）/ 数据筛选
+   * 筛选：媒体 / 数据维度 / 筛选维度（10 个组合盒）
    * 卡片：详细数据（关联维度 / 自定义指标 / 导出数据 / 收起）+ 明细表 + 合计行 + 分页
    *
    * 注：「详细数据」卡片按共享组件 ReportDetailTable.vue 的结构 1:1 复刻（同样的类名与 DOM），
@@ -28,7 +28,7 @@
           @toggle-collapse="collapsed = !collapsed"
         >
           <el-radio-group v-model="media" class="report-radio-group" size="small">
-            <el-radio-button v-for="m in MEDIA_OPTIONS" :key="m.value" :value="m.value">
+            <el-radio-button v-for="m in mediaOptions" :key="m.value" :value="m.value">
               {{ m.label }}
             </el-radio-button>
           </el-radio-group>
@@ -37,22 +37,13 @@
         <!-- 数据维度 -->
         <ReportFilterRow label="数据维度：">
           <el-radio-group v-model="dimension" class="report-radio-group" size="small">
-            <el-radio-button v-for="d in DIM_AD" :key="d" :value="d">{{ d }}</el-radio-button>
+            <el-radio-button v-for="d in dimensionOptions" :key="d" :value="d">{{ d }}</el-radio-button>
           </el-radio-group>
         </ReportFilterRow>
 
         <!-- 筛选维度（线上「收起筛选配置」后本行整体隐藏） -->
         <ReportFilterRow v-if="!collapsed" label="筛选维度：">
-          <div class="report-search-box">
-            <el-input
-              v-model="keyword"
-              size="small"
-              placeholder="请输入关键词"
-              :suffix-icon="Search"
-            />
-          </div>
-
-          <!-- 纯文本 label 组合盒：优化师 / 合作商 / 部门 / 智投项目 / 产品 -->
+          <!-- 纯文本 label 组合盒：优化师 / 部门 / 智投项目 / 产品 -->
           <ReportFilterSelect
             v-for="s in shownPlainSelects"
             :key="s.key"
@@ -85,35 +76,9 @@
             </el-select>
           </div>
 
-          <!-- + 添加筛选（线上是「已选筛选维度」多选，选项即维度清单） -->
-          <el-popover placement="bottom-start" :width="200" trigger="hover">
-            <template #reference>
-              <button class="report-add-filter" type="button">+ 添加筛选</button>
-            </template>
-            <el-checkbox-group v-model="activeDims" class="ad-add-filter-group">
-              <el-checkbox
-                v-for="d in ADD_FILTER_DIMS"
-                :key="d"
-                :label="d"
-                :value="d"
-              />
-            </el-checkbox-group>
-          </el-popover>
-
           <el-button type="primary" class="report-query-btn" size="small" @click="onQuery">
             查询
           </el-button>
-        </ReportFilterRow>
-
-        <!-- 数据筛选（线上「收起筛选配置」后本行整体隐藏） -->
-        <ReportFilterRow v-if="!collapsed" label="数据筛选：">
-          <!-- 「数据筛选」弹层（线上 1:1） -->
-          <DataFilterPopover
-            v-model:visible="dataFilterVisible"
-            v-model:filter="dataFilter"
-            metric-key="ad"
-            @apply="onDataFilterApply"
-          />
         </ReportFilterRow>
       </div>
     </template>
@@ -238,16 +203,12 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
-import { Search, QuestionFilled, Operation, Download } from '@element-plus/icons-vue';
+import { QuestionFilled, Operation, Download } from '@element-plus/icons-vue';
 import ReportPageShell from '../components/ReportPageShell.vue';
 import ReportFilterRow from '../components/ReportFilterRow.vue';
 import ReportFilterSelect from '../components/ReportFilterSelect.vue';
 import CustomMetricDialog from '../components/CustomMetricDialog.vue';
 import ExportResultDialog from '../components/ExportResultDialog.vue';
-import DataFilterPopover, {
-  matchDataFilter,
-  demoMetricValue,
-} from '../components/DataFilterPopover.vue';
 import { REPORT_METRICS, REPORT_METRIC_DEFAULT_SELECTED } from '@/mock/reportMetrics';
 import { REPORT_TIPS } from '@/mock/reportTips';
 import {
@@ -276,8 +237,11 @@ import {
 const period = ref('汇总');            // 分日 / 分月 / 汇总
 const dateRange = ref(todayRange());   // 近 7 天，如 2026-11-18 ~ 2026-11-24
 const media = ref('toutiao_upgrade');  // 媒体，默认「巨量广告」
+// 「媒体」单选项：按需求只保留「巨量广告」
+const mediaOptions = MEDIA_OPTIONS.filter((m) => m.value === 'toutiao_upgrade');
 const dimension = ref('账户');          // 数据维度，默认「账户」
-const keyword = ref('');
+// 「数据维度」单选项（「合作商」「产品」「投放载体」已按需求移除）
+const dimensionOptions = DIM_AD.filter((d) => !['合作商', '产品', '投放载体'].includes(d));
 const collapsed = ref(false);          // 收起筛选配置
 const cardCollapsed = ref(false);      // 卡片收起 / 展开
 const relationDim = ref([]);           // 关联维度（多选：勾选后表格多出对应列）
@@ -304,21 +268,12 @@ const exportVisible = ref(false);      // 「导出数据」结果提示
 /* 已选指标：线上默认「抖音号 / 抖音昵称 / 是否原生广告 / 消耗」 */
 const selectedMetrics = ref([...(REPORT_METRIC_DEFAULT_SELECTED.ad || [])]);
 
-/* ---------------- 数据筛选 ---------------- */
-const dataFilterVisible = ref(false);
-/* 「数据筛选」已生效的条件：{ logic: 'all'|'any', conditions: [{ metric, operator, value }] } */
-const dataFilter = ref({ logic: 'all', conditions: [] });
-
-/* ---------------- 筛选维度：11 个组合盒 ---------------- */
-/* 5 个纯文本 label 组合盒（优化师 / 合作商 / 部门 / 智投项目 / 产品） */
+/* ---------------- 筛选维度：10 个组合盒（「合作商」已按需求移除） ---------------- */
+/* 4 个纯文本 label 组合盒（优化师 / 部门 / 智投项目 / 产品） */
 const plainSelects = reactive([
   {
     key: 'optimizer', dim: '优化师', label: '优化师', placeholder: '请选择优化师',
     options: OPTIMIZER_OPTIONS, model: [],
-  },
-  {
-    key: 'partner', dim: '合作商', label: '合作商', placeholder: '请选择合作商',
-    options: PARTNER_OPTIONS, model: [],
   },
   {
     key: 'dept', dim: '部门', label: '部门', placeholder: '请选择部门',
@@ -379,21 +334,11 @@ function valueOptions(g) {
   return g.options;
 }
 
-/* 「+ 添加筛选」可选的维度清单（线上 add-filter 下拉选项） */
-const ADD_FILTER_DIMS = [
-  '优化师', '合作商', '部门', '智投项目', '产品', '优化目标',
-  '巨量商品', '巨量应用', '小程序/小游戏', '抖音号', '剧目/专辑ID',
-];
-const activeDims = ref([...ADD_FILTER_DIMS]);
+/* 筛选维度：全部固定展示（「+ 添加筛选」已按需求移除） */
+const visiblePlainSelects = computed(() => plainSelects);
+const visibleGroupedSelects = computed(() => groupedSelects);
 
-const visiblePlainSelects = computed(() =>
-  plainSelects.filter((s) => activeDims.value.includes(s.dim))
-);
-const visibleGroupedSelects = computed(() =>
-  groupedSelects.filter((g) => activeDims.value.includes(g.dim))
-);
-
-/* 「收起筛选配置」：线上把「筛选维度：」「数据筛选：」整行隐藏，
+/* 「收起筛选配置」：线上把「筛选维度：」整行隐藏，
    只保留「媒体：」「数据维度：」两行（见模板中的 v-if="!collapsed"） */
 const shownPlainSelects = computed(() => visiblePlainSelects.value);
 const shownGroupedSelects = computed(() => visibleGroupedSelects.value);
@@ -533,16 +478,6 @@ const filteredRows = computed(() => {
     list = list.filter((r) => r.media === media.value);
   }
 
-  // 关键词
-  const kw = keyword.value.trim();
-  if (kw) {
-    list = list.filter(
-      (r) =>
-        String(r.advertiser_name || '').includes(kw) ||
-        String(r.advertiser_id || '').includes(kw)
-    );
-  }
-
   // 筛选维度（组合盒之间 AND，盒内 OR）
   plainSelects.forEach((s) => {
     if (s.model.length) {
@@ -555,21 +490,8 @@ const filteredRows = computed(() => {
     }
   });
 
-  // 数据筛选：指标 + 运算符 + 值 的组合条件（所有 = AND，任一 = OR）
-  list = list.filter((r) => matchDataFilter(r, dataFilter.value, resolveMetricValue));
-
   return list;
 });
-
-/** 「数据筛选」取指标值：消耗取 stat_cost，其余指标按名称生成演示值 */
-function resolveMetricValue(row, name) {
-  if (name === '消耗') return Number(row.stat_cost) || 0;
-  const col = columns.value.find((c) => c.label === name);
-  if (col && col.prop && row[col.prop] !== undefined && row[col.prop] !== null && row[col.prop] !== '') {
-    return row[col.prop];
-  }
-  return demoMetricValue(row, name, Number(row.stat_cost) || 0);
-}
 
 const expandedRows = computed(() => {
   const list = filteredRows.value;
@@ -759,10 +681,6 @@ function onMetricApply(payload = {}) {
 function onExport() {
   exportVisible.value = true;
 }
-/* 数据筛选：确定后条件写回 dataFilter，表格回到第一页 */
-function onDataFilterApply() {
-  page.value = 1;
-}
 </script>
 
 <style scoped>
@@ -785,16 +703,6 @@ function onDataFilterApply() {
 }
 .ad-relation-select :deep(.el-select__wrapper) {
   font-size: 13px;
-}
-/* 「+ 添加筛选」弹层里的维度清单 */
-.ad-add-filter-group {
-  display: flex;
-  flex-direction: column;
-  max-height: 240px;
-  overflow: auto;
-}
-.ad-add-filter-group :deep(.el-checkbox) {
-  margin-right: 0;
 }
 /* 卡片头「关联维度」下拉：线上宽 120px */
 .ad-relation-select {

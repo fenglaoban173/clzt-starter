@@ -183,7 +183,6 @@
           :disabled="!selectedRows.length"
           @change="onBatchOp"
         >
-          <el-option label="修改产品" value="editProduct" />
           <el-option label="修改智投项目" value="editProject" />
         </el-select>
 
@@ -305,8 +304,7 @@
           :disabled="!jySelectedRows.length"
           @change="onJyBatchOp"
         >
-          <el-option label="共享" value="share" />
-          <el-option label="复制" value="copy" />
+          <!-- 按需求：批量操作只保留「删除」 -->
           <el-option label="删除" value="delete" />
         </el-select>
 
@@ -340,7 +338,7 @@
         <el-table-column prop="create_time" label="创建时间" min-width="150" />
 
         <template #empty>
-          <div class="ori-empty">请选择媒体账户</div>
+          <div class="ori-empty">暂无数据</div>
         </template>
       </el-table>
 
@@ -433,12 +431,6 @@
                 <el-form-item label="定向包类型" required>
                   <el-select v-model="form.package_type" class="ag-select" placeholder="请选择">
                     <el-option v-for="o in PACKAGE_TYPES" :key="o" :label="o" :value="o" />
-                  </el-select>
-                </el-form-item>
-
-                <el-form-item label="产品（选填）">
-                  <el-select v-model="form.product" class="ag-select" placeholder="请选择产品">
-                    <el-option v-for="o in PRODUCTS" :key="o" :label="o" :value="o" />
                   </el-select>
                 </el-form-item>
 
@@ -697,29 +689,7 @@
       </template>
     </el-dialog>
 
-    <!-- ⑨ 批量修改产品 弹窗 -->
-    <el-dialog
-      v-model="batchProductVisible"
-      title="修改产品"
-      width="520px"
-      :close-on-click-modal="false"
-      append-to-body
-    >
-      <div class="ori-dialog__label">已选 <b>{{ batchRows.length }}</b> 条定向包，请选择目标产品：</div>
-      <el-select v-model="batchProduct" class="ori-dialog__select" filterable placeholder="请选择产品">
-        <el-option v-for="p in PRODUCTS" :key="p" :label="p" :value="p" />
-      </el-select>
-      <template #footer>
-        <div class="dialog-footer">
-          <div class="operate-button">
-            <el-button size="small" plain @click="batchProductVisible = false">取 消</el-button>
-            <el-button size="small" type="primary" @click="submitBatchProduct">确 定</el-button>
-          </div>
-        </div>
-      </template>
-    </el-dialog>
-
-    <!-- ⑩ 批量修改智投项目 弹窗 -->
+    <!-- ⑨ 批量修改智投项目 弹窗 -->
     <el-dialog
       v-model="batchProjectVisible"
       title="修改智投项目"
@@ -1020,10 +990,10 @@ function onJyClearFilters() {
   onJyFilterChange();
 }
 
-/** 线上：未选择媒体账户时列表为空（空状态「请选择媒体账户」） */
+/** 未选媒体账户时展示全部模拟数据；选了账户才按账户过滤 */
 const jyFilteredList = computed(() => {
-  if (!jyQuery.value.account) return [];
-  let rows = jyList.value.filter((r) => r.account === jyQuery.value.account);
+  let rows = jyList.value;
+  if (jyQuery.value.account) rows = rows.filter((r) => r.account === jyQuery.value.account);
   const kw = jySearchKeyword.value.trim();
   if (kw) {
     const keys = kw.split(',').map((s) => s.trim()).filter(Boolean);
@@ -1057,38 +1027,25 @@ function submitJySync() {
   jySyncVisible.value = false;
 }
 
-function onJyBatchOp(op) {
+/** 巨量定向包批量操作：按需求只保留「删除」 */
+async function onJyBatchOp(op) {
   const rows = jySelectedRows.value.slice();
   jyBatchOp.value = '';
-  if (!op) return;
+  if (op !== 'delete') return;
   if (!rows.length) {
     ElMessage.warning('请至少选择1行');
     return;
   }
-  if (op === 'share') {
-    shareRows.value = rows;
-    shareTargets.value = [];
-    shareVisible.value = true;
+  // 系统默认的二次确认弹窗
+  try {
+    await ElMessageBox.confirm(`确定删除选中的 ${rows.length} 个定向包？`);
+  } catch (e) {
     return;
   }
-  if (op === 'copy') {
-    rows.forEach((r) => {
-      jyList.value.splice(jyList.value.indexOf(r) + 1, 0, {
-        ...r,
-        id: 18600000 + jyList.value.length * 41 + 3,
-        package_id: r.package_id + 1,
-        name: `${r.name}-副本`,
-      });
-    });
-    ElMessage.success(`已复制 ${rows.length} 条定向包`);
-    return;
-  }
-  if (op === 'delete') {
-    const ids = rows.map((r) => r.id);
-    jyList.value = jyList.value.filter((x) => ids.indexOf(x.id) === -1);
-    jySelectedRows.value = [];
-    ElMessage.success('全部删除成功');
-  }
+  const ids = rows.map((r) => r.id);
+  jyList.value = jyList.value.filter((x) => ids.indexOf(x.id) === -1);
+  jySelectedRows.value = [];
+  ElMessage.success('全部删除成功');
 }
 
 /* ------------------------------------------------------------------ *
@@ -1144,7 +1101,6 @@ const emptyForm = () => ({
   company: '',
   ad_type: '所有广告',
   package_type: '',
-  product: '',
   delivery_range: '默认',
   region: '不限',
   gender: '不限',
@@ -1176,7 +1132,6 @@ function openEdit(row, isJy = false) {
     project: row.project || '',
     company: row.company || '',
     package_type: row.package_type,
-    product: row.product || '',
     delivery_range: row.delivery_range,
   };
   formVisible.value = true;
@@ -1212,7 +1167,6 @@ function submitForm() {
       description: form.value.description.trim(),
       package_type: form.value.package_type,
       delivery_range: form.value.delivery_range,
-      product: form.value.product || '测试安卓应用(android)',
       project: form.value.project || '',
       company: form.value.company || '北京百度网讯科技有限公司',
       creator: '张从浩',
@@ -1227,7 +1181,6 @@ function submitForm() {
       row.description = form.value.description.trim();
       row.package_type = form.value.package_type;
       row.delivery_range = form.value.delivery_range;
-      row.product = form.value.product || row.product;
       row.project = form.value.project || row.project;
       row.company = form.value.company || row.company;
     }
@@ -1338,9 +1291,7 @@ async function removeRow(row, isJy = false) {
 }
 
 const batchRows = ref([]);
-const batchProductVisible = ref(false);
 const batchProjectVisible = ref(false);
-const batchProduct = ref('');
 const batchProject = ref('');
 
 async function onBatchOp(op) {
@@ -1352,23 +1303,10 @@ async function onBatchOp(op) {
     return;
   }
   batchRows.value = rows;
-  if (op === 'editProduct') {
-    batchProduct.value = '';
-    batchProductVisible.value = true;
-  } else if (op === 'editProject') {
+  if (op === 'editProject') {
     batchProject.value = '';
     batchProjectVisible.value = true;
   }
-}
-
-function submitBatchProduct() {
-  if (!batchProduct.value) {
-    ElMessage.warning('请选择产品');
-    return;
-  }
-  batchRows.value.forEach((r) => { r.product = batchProduct.value; });
-  ElMessage.success(`已为 ${batchRows.value.length} 条定向包修改产品`);
-  batchProductVisible.value = false;
 }
 
 function submitBatchProject() {

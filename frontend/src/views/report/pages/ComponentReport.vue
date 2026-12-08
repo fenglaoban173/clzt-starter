@@ -42,42 +42,11 @@
                 :wide="s.wide"
               />
             </div>
-
-            <!-- + 添加筛选（线上：已选筛选维度的多选清单，勾选即生效） -->
-            <el-popover
-              v-model:visible="addFilterVisible"
-              placement="bottom-start"
-              :width="190"
-              trigger="click"
-            >
-              <template #reference>
-                <button class="report-add-filter" type="button">+ 添加筛选</button>
-              </template>
-              <el-checkbox-group v-model="activeDims" class="cr-add-filter-group">
-                <el-checkbox
-                  v-for="d in ADD_FILTER_OPTIONS"
-                  :key="d"
-                  :label="d"
-                  :value="d"
-                />
-              </el-checkbox-group>
-            </el-popover>
           </div>
 
           <el-button type="primary" size="small" class="report-query-btn" @click="onQuery">
             查询
           </el-button>
-        </ReportFilterRow>
-
-        <!-- 数据筛选 -->
-        <ReportFilterRow v-if="!collapsed" label="数据筛选：">
-          <!-- 「数据筛选」弹层（线上 1:1） -->
-          <DataFilterPopover
-            v-model:visible="dataFilterVisible"
-            v-model:filter="dataFilter"
-            metric-key="component"
-            @apply="onDataFilterApply"
-          />
         </ReportFilterRow>
       </div>
     </template>
@@ -254,10 +223,6 @@ import ReportFilterRow from '../components/ReportFilterRow.vue';
 import ReportFilterSelect from '../components/ReportFilterSelect.vue';
 import CustomMetricDialog from '../components/CustomMetricDialog.vue';
 import ExportResultDialog from '../components/ExportResultDialog.vue';
-import DataFilterPopover, {
-  matchDataFilter,
-  demoMetricValue,
-} from '../components/DataFilterPopover.vue';
 import { REPORT_METRICS, REPORT_METRIC_DEFAULT_SELECTED } from '@/mock/reportMetrics';
 import { REPORT_TIPS } from '@/mock/reportTips';
 import {
@@ -274,8 +239,6 @@ import {
 const PERIODS = ['分日', '分月', '汇总'];
 // 组件报表线上媒体只有一个：腾讯广告3.0
 const MEDIA_OPTIONS = [{ value: 'gdt_upgrade', label: '腾讯广告3.0' }];
-// 线上「+ 添加筛选」下拉
-const ADD_FILTER_OPTIONS = ['账户', '组件类型', '智投项目', '编导', '剪辑'];
 // 线上「组件类型」下拉实测选项
 const COMPONENT_TYPE_OPTIONS = [
   '未知', '图片组件', '图片列表组件', '视频组件', '卖点图组件', '轮播组件',
@@ -338,10 +301,6 @@ const collapsed = ref(false);
 const tableCollapsed = ref(false);
 const caliber = ref(METRIC_CALIBER_OPTIONS[1]);
 const relation = ref([]);
-const addFilterVisible = ref(false);
-const dataFilterVisible = ref(false);
-/* 「数据筛选」已生效的条件：{ logic: 'all'|'any', conditions: [{ metric, operator, value }] } */
-const dataFilter = ref({ logic: 'all', conditions: [] });
 const page = ref(1);
 const pageSize = ref(20);
 // 线上默认按花费倒序
@@ -375,11 +334,8 @@ const selects = ref([
   { key: 'director', label: '编导', placeholder: '请选择编导', options: STAFF_OPTIONS, model: [] },
   { key: 'editor', label: '剪辑', placeholder: '请选择剪辑', options: STAFF_OPTIONS, model: [] },
 ]);
-/* 「+ 添加筛选」：已选筛选维度（线上默认 5 个全选，勾选即生效） */
-const activeDims = ref(selects.value.map((s) => s.label));
-const visibleSelects = computed(() =>
-  selects.value.filter((s) => activeDims.value.includes(s.label))
-);
+/* 筛选维度：全部固定展示（「+ 添加筛选」已按需求移除） */
+const visibleSelects = computed(() => selects.value);
 
 /* ------------------------------------------------------------------ *
  * 预览占位图（data-URI SVG，方形缩略图）
@@ -614,26 +570,14 @@ const allRows = computed(() => {
   return rows;
 });
 
-/** 关键词 / 数据筛选后的结果集 */
+/** 关键词过滤后的结果集 */
 const filteredRows = computed(() => {
   const kw = keyword.value.trim();
   return allRows.value.filter((row) => {
     if (kw && !row.component_id.includes(kw)) return false;
-    // 数据筛选：指标 + 运算符 + 值 的组合条件（所有 = AND，任一 = OR）
-    if (!matchDataFilter(row, dataFilter.value, resolveMetricValue)) return false;
     return true;
   });
 });
-
-/** 「数据筛选」取指标值：花费取 stat_cost，其余指标按名称生成演示值 */
-function resolveMetricValue(row, name) {
-  if (name === '花费' || name === '消耗') return Number(row.stat_cost) || 0;
-  const col = columns.value.find((c) => c.label === name);
-  if (col && col.prop && row[col.prop] !== undefined && row[col.prop] !== null && row[col.prop] !== '') {
-    return row[col.prop];
-  }
-  return demoMetricValue(row, name, Number(row.stat_cost) || 0);
-}
 
 const sortedRows = computed(() => {
   const list = filteredRows.value.slice();
@@ -689,11 +633,6 @@ watch(total, () => {
  * ------------------------------------------------------------------ */
 /* 「查询」：线上不弹任何提示，仅回到第一页 */
 function onQuery() {
-  page.value = 1;
-}
-
-/* 数据筛选：确定后条件写回 dataFilter，表格回到第一页 */
-function onDataFilterApply() {
   page.value = 1;
 }
 
@@ -769,18 +708,6 @@ function onPreview(row) {
 .report-query-btn {
   margin-left: auto;
 }
-
-/* 「+ 添加筛选」弹层里的维度清单 */
-.cr-add-filter-group {
-  display: flex;
-  flex-direction: column;
-  max-height: 240px;
-  overflow: auto;
-}
-.cr-add-filter-group :deep(.el-checkbox) {
-  margin-right: 0;
-}
-
 
 /* 卡片头 */
 .caliber-select {

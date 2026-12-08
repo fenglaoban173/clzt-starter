@@ -37,7 +37,8 @@ const route = useRoute();
 const auth = useAuthStore();
 
 const loading = ref(false);
-const form = reactive({ username: '', password: '' });
+// 原型演示：默认填入管理员演示账号（admin / 123456），可直接点「登录」
+const form = reactive({ username: 'admin', password: '123456' });
 
 // 原型模式：本地账号校验，不连接后端
 const MOCK_USERS = {

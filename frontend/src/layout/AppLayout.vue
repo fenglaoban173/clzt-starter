@@ -180,13 +180,14 @@ const sideMenuConfig = {
   report: [
     {
       // R89：对齐智投线上「报表 → 效果分析」6 项
+      // 「组件报表」「报表订阅」按需求在左侧隐藏（hidden 的菜单项不渲染，路由仍可直接访问）
       title: '效果分析', children: [
         { title: '账户报表', name: 'report-account' },
         { title: '项目报表', name: 'report-project' },
         { title: '广告报表', name: 'report-ad' },
-        { title: '组件报表', name: 'report-component' },
+        { title: '组件报表', name: 'report-component', hidden: true },
         { title: '素材报表', name: 'report-material' },
-        { title: '报表订阅', name: 'report-subscribe', dev: true },
+        { title: '报表订阅', name: 'report-subscribe', dev: true, hidden: true },
       ],
     },
     {
@@ -208,7 +209,8 @@ const sideMenuConfig = {
       title: '巨量资产-标准', children: [
         { title: '巨量商品库', name: 'asset-list', query: { kind: 'product' } },
         { title: '巨量应用', name: 'asset-list', query: { kind: 'app' } },
-        { title: '事件管理', name: 'asset-list', query: { kind: 'event' } },
+        // 「事件管理」按需求在左侧隐藏（hidden 的菜单项不渲染，路由仍可直接访问）
+        { title: '事件管理', name: 'asset-list', query: { kind: 'event' }, hidden: true },
         { title: '自定义人群包', name: 'asset-list', query: { kind: 'audience' } },
         { title: '定向包', name: 'asset-list', query: { kind: 'orientation' } },
         { title: '落地页', name: 'asset-list', query: { kind: 'landing_page' } },

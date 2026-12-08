@@ -119,10 +119,17 @@
       >
         <el-option v-for="o in activeConfig.batch" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
+
+      <!-- 线上：勾选后显示「已选 N 条」+「清空」 -->
+      <span v-if="selectedRows.length" class="app-selected">
+        已选 {{ selectedRows.length }} 条
+        <span class="app-selected__clear" @click="clearSelection">清空</span>
+      </span>
     </div>
 
     <!-- ④ 列表（线上 el-table--border，表头/行高 56px） -->
     <el-table
+      ref="tableRef"
       :data="pagedRows"
       row-key="id"
       border
@@ -144,8 +151,8 @@
         :min-width="c.width"
         :fixed="c.fixed || false"
         :align="c.align"
-        :header-class-name="c.action ? 'operate-column' : undefined"
-        :class-name="c.action ? 'operate-column' : undefined"
+        :header-class-name="c.action || c.actions ? 'operate-column' : undefined"
+        :class-name="c.action || c.actions ? 'operate-column' : undefined"
       >
         <template v-if="c.link" #default="{ row }">
           <div class="app-link">
@@ -154,6 +161,16 @@
               <DocumentCopy />
             </el-icon>
           </div>
+        </template>
+        <template v-else-if="c.actions" #default="{ row }">
+          <el-button
+            v-for="a in c.actions"
+            :key="a"
+            link
+            type="primary"
+            size="small"
+            @click="onRowAction(a, row)"
+          >{{ a }}</el-button>
         </template>
         <template v-else-if="c.action" #default="{ row }">
           <el-button link type="primary" size="small" @click="onRowAction(c.action, row)">{{ c.action }}</el-button>
@@ -207,16 +224,18 @@
       class="cl-modal"
       :close-on-click-modal="false"
     >
-      <el-form v-if="formMode === 'form'" :model="form" label-width="120px" size="small" class="app-new-form">
-        <el-form-item
-          v-for="f in formFields"
-          v-show="isFieldVisible(f)"
-          :key="f.key"
-          :label="f.label"
-          :required="!!f.required"
-          :error="formErrors[f.key] || ''"
-        >
-          <el-select v-if="f.type === 'select'" v-model="form[f.key]" :placeholder="f.placeholder || `请选择${f.label}`" :disabled="isFieldLocked(f)" style="width: 100%">
+      <template v-if="formMode === 'form'">
+        <p v-if="formNote" class="app-form-note">{{ formNote }}</p>
+        <el-form :model="form" label-width="120px" size="small" class="app-new-form">
+          <el-form-item
+            v-for="f in formFields"
+            v-show="isFieldVisible(f)"
+            :key="f.key"
+            :label="f.label"
+            :required="!!f.required"
+            :error="formErrors[f.key] || ''"
+          >
+            <el-select v-if="f.type === 'select'" v-model="form[f.key]" :placeholder="f.placeholder || `请选择${f.label}`" :disabled="isFieldLocked(f)" :style="{ width: f.width || '100%' }">
             <el-option v-for="o in f.options" :key="o.value" :label="o.label" :value="o.value" />
           </el-select>
           <el-radio-group v-else-if="f.type === 'radio'" v-model="form[f.key]">
@@ -229,8 +248,9 @@
             :rows="3"
             :placeholder="f.placeholder || `请输入${f.label}`"
           />
-        </el-form-item>
-      </el-form>
+          </el-form-item>
+        </el-form>
+      </template>
 
       <div v-else class="app-import">
         <el-alert title="请先下载导入模板，按模板格式填写后再上传（仅支持 .xlsx 文件）" type="info" :closable="false" />
@@ -255,8 +275,8 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { DocumentCopy, Search } from '@element-plus/icons-vue';
 
 /* ------------------------------------------------------------------
@@ -585,12 +605,15 @@ const TAB_CONFIG = {
       { key: 'importMonitor', text: '批量导入', width: 120 },
       { key: 'newMonitor', text: '新建监测活动', width: 120, type: 'default', plain: true },
     ],
+    // 批量操作（线上实测选项：删除 / 修改媒体账户 / 修改创量项目，本地称「智投项目」）
     batch: [
       { label: '删除', value: 'delete' },
       { label: '修改媒体账户', value: 'editAccount' },
+      { label: '修改智投项目', value: 'editProject' },
     ],
+    selection: true,
+    selectionWidth: 48,
     columns: [
-      { label: '当前页  前50页', prop: 'scope', width: 60 },
       { label: '监测活动名', prop: 'name', width: 240 },
       { label: '使用状态', prop: 'useStatus', width: 90 },
       { label: '应用来源', prop: 'source', width: 100 },
@@ -605,7 +628,7 @@ const TAB_CONFIG = {
       { label: '媒体账户', prop: 'account', width: 120 },
       { label: '创建人员', prop: 'creator', width: 120 },
       { label: '创建时间', prop: 'createTime', width: 180 },
-      { label: '操作', prop: 'id', width: 180, align: 'center' },
+      { label: '操作', prop: 'id', width: 180, align: 'center', actions: ['编辑', '详情', '删除'] },
     ],
     detail: [
       { key: 'name', label: '监测活动名' },
@@ -649,6 +672,8 @@ const formTitle = ref('');
 const formMode = ref('form');
 const formWidth = ref('640px');
 const formFields = ref([]);
+const formNote = ref('');
+const formSuccessText = ref('创建成功');
 const form = reactive({});
 const formErrors = reactive({});
 const formSubmitting = ref(false);
@@ -721,6 +746,8 @@ function switchTab(key) {
   if (activeTab.value === key) return;
   activeTab.value = key;
   resetQuery();
+  /* 换页签后清掉上一页签的勾选 */
+  nextTick(() => clearSelection());
 }
 
 function resetQuery() {
@@ -810,7 +837,10 @@ async function copyLink(url) {
 /* 批量操作与勾选状态（线上：应用分包为 删除 / 修改媒体账户） */
 const selectedRows = ref([]);
 const batchOp = ref('');
+const tableRef = ref(null);
 function onSelectionChange(rows) { selectedRows.value = rows; }
+/** 清空勾选（「已选 N 条」旁的「清空」） */
+function clearSelection() { tableRef.value?.clearSelection(); }
 /** 字段条件启用态：enabledWhen = { field, value }，不满足时置灰（线上实测联动） */
 function isFieldLocked(f) {
   if (!f.enabledWhen) return false;
@@ -822,10 +852,67 @@ function isFieldVisible(f) {
   if (!f.visibleWhen) return true;
   return form[f.visibleWhen.field] === f.visibleWhen.value;
 }
-function onBatchOp(v) {
+/** 当前页签的行名称（用于二次确认与弹窗文案） */
+const rowUnit = computed(() => (activeTab.value === 'monitor' ? '监测活动' : '应用分包'));
+
+/** 删除二次确认：系统默认的确认弹窗 */
+async function confirmDelete(message) {
+  try {
+    await ElMessageBox.confirm(message);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function onBatchOp(v) {
   if (!v) return;
-  ElMessage.info(`原型：批量${v}`);
   batchOp.value = '';
+  const count = selectedRows.value.length;
+  if (v === 'delete') {
+    if (await confirmDelete(`确定删除选中的 ${count} 个${rowUnit.value}？`)) {
+      ElMessage.success('删除成功');
+    }
+    return;
+  }
+  if (v === 'editProject') {
+    // 线上「修改创量项目」弹窗（本地称「智投项目」）：宽约 480px，一个「智投项目」下拉
+    openForm(
+      '修改智投项目',
+      '480px',
+      [
+        {
+          key: 'project',
+          label: '智投项目',
+          type: 'select',
+          placeholder: '不限',
+          options: PROJECT_OPTIONS,
+        },
+      ],
+      { successText: '修改成功' },
+    );
+    return;
+  }
+  if (v === 'editAccount') {
+    // 线上「修改媒体账户」弹窗：宽约 480px，顶部一行「已选择 N 个应用分包」+ 一个「媒体账户」下拉
+    openForm(
+      '修改媒体账户',
+      '480px',
+      [
+        {
+          key: 'account',
+          label: '媒体账户',
+          type: 'select',
+          placeholder: '请选择媒体账户',
+          options: ACCOUNT_OPTIONS,
+          width: '165px',
+        },
+      ],
+      { note: `已选择${count}个${rowUnit.value}`, successText: '修改成功' },
+    );
+    return;
+  }
+  ElMessage.info(`原型：批量${v}`);
 }
 
 /** 功能按钮 */
@@ -857,18 +944,7 @@ async function onButton(b) {
   }
   if (b.key === 'newMonitor') {
     // 线上「新建监测活动」弹窗：宽 720px，10 字段
-    openForm('新建监测活动', '720px', [
-      { key: 'name', label: '活动名称', type: 'input', required: true, placeholder: '活动名称不超过50个字' },
-      { key: 'account', label: '媒体账户', type: 'select', placeholder: '不限', options: ACCOUNT_OPTIONS },
-      { key: 'project', label: '智投项目（选填）', type: 'select', placeholder: '不限', options: PROJECT_OPTIONS },
-      { key: 'appType', label: '应用类型', type: 'radio', required: true, options: [{ value: '安卓', label: '安卓' }, { value: 'iOS', label: 'iOS' }, { value: '鸿蒙', label: '鸿蒙' }] },
-      { key: 'showLink', label: '展示链接', type: 'input', placeholder: '请输入展示链接' },
-      { key: 'validLink', label: '有效触点链接', type: 'input', placeholder: '请输入有效触点链接' },
-      { key: 'playLink', label: '视频播放链接', type: 'input', placeholder: '请输入视频播放链接' },
-      { key: 'playEndLink', label: '视频播完链接', type: 'input', placeholder: '请输入视频播完链接' },
-      { key: 'validPlayLink', label: '视频有效播放链接', type: 'input', placeholder: '请输入视频有效播放链接' },
-      { key: 'activeLink', label: '激活监测链接', type: 'input', placeholder: '请输入激活监测链接' },
-    ]);
+    openForm('新建监测活动', '720px', monitorFormFields());
     return;
   }
   if (b.key === 'importMonitor') {
@@ -894,26 +970,80 @@ async function onButton(b) {
   }
 }
 
-/** 行内操作：查看 */
-function onRowAction(action, row) {
-  if (action !== '查看') {
+/** 「新建 / 编辑监测活动」表单字段（线上 10 字段） */
+function monitorFormFields() {
+  return [
+    { key: 'name', label: '活动名称', type: 'input', required: true, placeholder: '活动名称不超过50个字' },
+    { key: 'account', label: '媒体账户', type: 'select', placeholder: '不限', options: ACCOUNT_OPTIONS },
+    { key: 'project', label: '智投项目（选填）', type: 'select', placeholder: '不限', options: PROJECT_OPTIONS },
+    { key: 'appType', label: '应用类型', type: 'radio', required: true, options: [{ value: '安卓', label: '安卓' }, { value: 'iOS', label: 'iOS' }, { value: '鸿蒙', label: '鸿蒙' }] },
+    { key: 'showLink', label: '展示链接', type: 'input', placeholder: '请输入展示链接' },
+    { key: 'validLink', label: '有效触点链接', type: 'input', placeholder: '请输入有效触点链接' },
+    { key: 'playLink', label: '视频播放链接', type: 'input', placeholder: '请输入视频播放链接' },
+    { key: 'playEndLink', label: '视频播完链接', type: 'input', placeholder: '请输入视频播完链接' },
+    { key: 'validPlayLink', label: '视频有效播放链接', type: 'input', placeholder: '请输入视频有效播放链接' },
+    { key: 'activeLink', label: '激活监测链接', type: 'input', placeholder: '请输入激活监测链接' },
+  ];
+}
+
+/**
+ * 编辑时把行数据回填到表单：
+ * 文本直接回填；下拉 / 单选只在行值能匹配到某个选项时回填（匹配不上就留空，避免显示成陌生值）
+ */
+function initialOf(row, fields) {
+  const init = {};
+  fields.forEach((f) => {
+    const v = row[f.key];
+    if (v === undefined || v === null || v === '') return;
+    if (f.type === 'select') {
+      const hit = (f.options || []).find((o) => o.value === v || o.label === v || String(o.label).startsWith(`${v} `));
+      if (hit) init[f.key] = hit.value;
+      return;
+    }
+    if (f.type === 'radio') {
+      if ((f.options || []).some((o) => o.value === v)) init[f.key] = v;
+      return;
+    }
+    init[f.key] = v;
+  });
+  return init;
+}
+
+/** 行内操作：查看 / 详情 / 删除 / 编辑 */
+async function onRowAction(action, row) {
+  if (action === '删除') {
+    if (await confirmDelete(`确定删除该${rowUnit.value}？`)) {
+      ElMessage.success('删除成功');
+    }
+    return;
+  }
+  if (action === '编辑') {
+    // 「编辑监测活动」：与新建同一套表单，带上行数据
+    const fields = monitorFormFields();
+    openForm('编辑监测活动', '720px', fields, { initial: initialOf(row, fields), successText: '修改成功' });
+    return;
+  }
+  if (action !== '查看' && action !== '详情') {
     ElMessage.info(`原型：${action}`);
     return;
   }
   detailRow.value = row;
-  detailTitle.value = activeTab.value === 'app' ? '巨量应用详情' : '详情';
+  detailTitle.value = activeTab.value === 'app' ? '巨量应用详情' : '监测活动详情';
   detailVisible.value = true;
 }
 
-/** 新建弹窗 */
-function openForm(title, width, fields) {
+/** 新建 / 修改弹窗（extra.note：表单上方的一行说明；extra.initial：回填初值；extra.successText：提交成功提示） */
+function openForm(title, width, fields, extra = {}) {
   formMode.value = 'form';
   formTitle.value = title;
   formWidth.value = width;
   formFields.value = fields;
+  formNote.value = extra.note || '';
+  formSuccessText.value = extra.successText || '创建成功';
   Object.keys(form).forEach((k) => delete form[k]);
   Object.keys(formErrors).forEach((k) => delete formErrors[k]);
   fields.forEach((f) => { form[f.key] = f.default !== undefined ? f.default : ''; });
+  Object.assign(form, extra.initial || {});
   formVisible.value = true;
 }
 
@@ -941,7 +1071,7 @@ function submitForm() {
   setTimeout(() => {
     formSubmitting.value = false;
     formVisible.value = false;
-    ElMessage.success('创建成功');
+    ElMessage.success(formSuccessText.value);
   }, 400);
 }
 
@@ -1027,6 +1157,9 @@ resetQuery();
 
 /* ---------- 工具栏（线上 .table-toolbar） ---------- */
 .app-tool-btn { flex: none; }
+.app-selected { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #606266; white-space: nowrap; }
+.app-selected__clear { color: #197afb; cursor: pointer; }
+.app-selected__clear:hover { opacity: 0.85; }
 
 /* ---------- 列表（线上 el-table--border，表头/行高 56px） ---------- */
 .app-table { font-size: 12px; width: 100%; }
@@ -1051,5 +1184,7 @@ resetQuery();
 
 /* ---------- 弹窗 ---------- */
 .app-detail__value { font-size: 13px; color: #333; word-break: break-all; }
+/* 表单上方的说明行（如「已选择10个应用分包」） */
+.app-form-note { margin: 0 0 16px; font-size: 13px; color: #909399; }
 .app-import__ops { margin-top: 16px; display: flex; gap: 8px; }
 </style>

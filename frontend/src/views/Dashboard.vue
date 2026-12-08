@@ -11,10 +11,13 @@
           <el-select v-model="media" size="small" class="tool-select">
             <el-option v-for="o in mediaOptions" :key="o.key" :label="o.label" :value="o.key" />
           </el-select>
-          <el-select v-model="date" size="small" class="tool-select">
-            <el-option label="今天" value="today" />
-            <el-option label="昨天" value="yesterday" />
-            <el-option label="近7天" value="last7" />
+          <el-select
+            v-model="overviewDate"
+            size="small"
+            class="tool-select tool-select-date"
+            popper-class="dash-date-popper"
+          >
+            <el-option v-for="o in periodOptions" :key="o.key" :label="o.label" :value="o.key" />
           </el-select>
           <el-popover placement="bottom-end" :width="210" trigger="click" popper-class="metric-popover">
             <template #reference>
@@ -68,10 +71,13 @@
           <el-select v-model="media" size="small" class="tool-select">
             <el-option v-for="o in mediaOptions" :key="o.key" :label="o.label" :value="o.key" />
           </el-select>
-          <el-select v-model="date" size="small" class="tool-select">
-            <el-option label="今天" value="today" />
-            <el-option label="昨天" value="yesterday" />
-            <el-option label="近7天" value="last7" />
+          <el-select
+            v-model="trendDate"
+            size="small"
+            class="tool-select tool-select-date"
+            popper-class="dash-date-popper"
+          >
+            <el-option v-for="o in periodOptions" :key="o.key" :label="o.label" :value="o.key" />
           </el-select>
         </div>
       </div>
@@ -272,7 +278,9 @@ const editorDist = ref({ total: 0, items: [] });
 
 // 筛选状态
 const media = ref('all');
-const date = ref('today');
+// 广告数据概览 / 项目分析 的查询日期各自独立，互不联动
+const overviewDate = ref('today');
+const trendDate = ref('today');
 const metric = ref('cost');
 const project = ref('all');
 // R110：项目分布 / 媒体分布 是两个独立板块，指标互不影响
@@ -385,6 +393,8 @@ function trendOption() {
   if (!t) return {};
   const { max, step: interval } = niceAxis(t.max);
   const isHour = t.curLabels.length === 24;
+  // 日粒度点数较多（如过去 30 天）时由 ECharts 自动抽稀，避免标签重叠
+  const labelInterval = isHour ? 2 : t.curLabels.length > 12 ? 'auto' : 0;
   return {
     animationDuration: 420,
     color: ['#7486F6', '#F2B431'],
@@ -410,7 +420,7 @@ function trendOption() {
         type: 'category',
         data: t.curLabels,
         boundaryGap: false,
-        axisLabel: { color: '#86909c', fontSize: 11, interval: isHour ? 2 : 0 },
+        axisLabel: { color: '#86909c', fontSize: 11, interval: labelInterval },
         axisLine: { lineStyle: { color: '#e5e6eb' } },
         axisTick: { show: false },
         splitLine: { show: false },
@@ -421,7 +431,7 @@ function trendOption() {
         position: 'bottom',
         offset: 24,
         boundaryGap: false,
-        axisLabel: { color: '#86909c', fontSize: 11, interval: isHour ? 2 : 0 },
+        axisLabel: { color: '#86909c', fontSize: 11, interval: labelInterval },
         axisLine: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
@@ -549,7 +559,8 @@ async function load() {
     const [main, projectDistData, mediaDistData, optimizer, editor] = await Promise.all([
       dashboardApi.load({
         media: media.value,
-        date: date.value,
+        overviewDate: overviewDate.value,
+        date: trendDate.value,
         metric: metric.value,
         project: project.value,
       }),
@@ -591,7 +602,7 @@ async function load() {
   }
 }
 
-watch([media, date, metric, project, projectMetric, mediaMetric, projectDate, mediaDate, optimizerDate, optimizerMetric, editorDate, editorMetric], load);
+watch([media, overviewDate, trendDate, metric, project, projectMetric, mediaMetric, projectDate, mediaDate, optimizerDate, optimizerMetric, editorDate, editorMetric], load);
 
 onMounted(() => {
   load();

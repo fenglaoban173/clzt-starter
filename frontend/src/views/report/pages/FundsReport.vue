@@ -70,12 +70,12 @@
 
     <!-- ③ 筛选卡片：数据维度 + 筛选维度 -->
     <div class="report-filter funds-filter">
-      <!-- 数据维度：账户 / 合作商 / 项目 + 右侧日期区间 -->
+      <!-- 数据维度：账户 / 项目 + 右侧日期区间 -->
       <div class="report-filter-row">
         <span class="report-dim-label">数据维度：</span>
         <div class="report-dim-body">
           <el-radio-group v-model="dimension" class="report-radio-group" size="small">
-            <el-radio-button v-for="d in DIM_FUNDS" :key="d" :value="d">{{ d }}</el-radio-button>
+            <el-radio-button v-for="d in dimensionOptions" :key="d" :value="d">{{ d }}</el-radio-button>
           </el-radio-group>
           <el-date-picker
             v-model="dateRange"
@@ -91,7 +91,7 @@
         </div>
       </div>
 
-      <!-- 筛选维度：关键词 + 部门 / 优化师 / 合作商 / 项目 -->
+      <!-- 筛选维度：关键词 + 部门 / 优化师 / 项目 -->
       <div class="report-filter-row">
         <span class="report-dim-label">筛选维度：</span>
         <div class="report-dim-body">
@@ -250,7 +250,6 @@ import {
   DEPT_OPTIONS,
   PROJECT_OPTIONS,
   OPTIMIZER_OPTIONS,
-  PARTNER_OPTIONS,
 } from '@/mock/reportData';
 
 echarts.use([
@@ -341,6 +340,8 @@ const KPI_BASE = {
 };
 // 数据维度对统计口径的影响系数
 const DIM_FACTOR = { 账户: 1, 合作商: 0.84, 项目: 0.72 };
+// 「数据维度」单选项（「合作商」已按需求移除）
+const dimensionOptions = DIM_FUNDS.filter((d) => d !== '合作商');
 // 明细总条数（线上共 62 条）
 const TOTAL_ROWS = 62;
 
@@ -351,7 +352,6 @@ const dateRange = ref(defaultRange());
 const keyword = ref('');
 const deptModel = ref([]);
 const optimizerModel = ref([]);
-const partnerModel = ref([]);
 const projectModel = ref([]);
 const relation = ref([...RELATION_OPTIONS]);
 const chartCollapsed = ref(false);
@@ -374,7 +374,6 @@ function defaultRange() {
 const filterSelects = computed(() => [
   { key: 'dept', label: '部门：', placeholder: '全部', options: DEPT_OPTIONS, model: deptModel },
   { key: 'optimizer', label: '优化师：', placeholder: '全部', options: OPTIMIZER_OPTIONS, model: optimizerModel },
-  { key: 'partner', label: '合作商：', placeholder: '全部', options: PARTNER_OPTIONS, model: partnerModel },
   { key: 'project', label: '项目：', placeholder: '全部', options: PROJECT_OPTIONS, model: projectModel },
 ]);
 
@@ -449,14 +448,13 @@ const scopedRows = computed(() => {
   });
 });
 
-// 筛选后的明细（关键词 / 部门 / 优化师 / 合作商 / 项目）
+// 筛选后的明细（关键词 / 部门 / 优化师 / 项目）
 const filteredRows = computed(() => {
   const kw = keyword.value.trim().toLowerCase();
   return scopedRows.value.filter((r) => {
     if (kw && !(String(r.advertiser_name).toLowerCase().includes(kw) || String(r.advertiser_id).toLowerCase().includes(kw))) return false;
     if (deptModel.value.length && !deptModel.value.includes(r.dept)) return false;
     if (optimizerModel.value.length && !optimizerModel.value.includes(r.optimizer)) return false;
-    if (partnerModel.value.length && !partnerModel.value.includes(r.partner)) return false;
     if (projectModel.value.length && !projectModel.value.includes(r.project)) return false;
     return true;
   });
@@ -628,7 +626,7 @@ watch(
 );
 watch([page, pageSize], () => { page.value = Math.min(page.value, Math.max(1, Math.ceil(total.value / pageSize.value))); });
 watch(
-  [tab, dimension, dateRange, keyword, deptModel, optimizerModel, partnerModel, projectModel],
+  [tab, dimension, dateRange, keyword, deptModel, optimizerModel, projectModel],
   () => { page.value = 1; },
   { deep: true }
 );

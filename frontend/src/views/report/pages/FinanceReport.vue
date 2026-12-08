@@ -115,7 +115,6 @@ import { REPORT_TIPS } from '@/mock/reportTips';
 import {
   ADVERTISER_OPTIONS,
   FINANCE_COLUMNS,
-  PARTNER_OPTIONS,
   PROJECT_OPTIONS,
   financeRows,
   singleDay,
@@ -157,7 +156,6 @@ const exportVisible = ref(false);   // 「导出数据」结果提示
 const selects = reactive([
   { key: 'advertiser', label: '广告主', placeholder: '请选择广告主账号', options: ADVERTISER_OPTIONS, model: [] },
   { key: 'optimizer', label: '优化师', placeholder: '请选择优化师', options: OPTIMIZER_OPTIONS, model: [] },
-  { key: 'partner', label: '合作商', placeholder: '请选择合作商', options: PARTNER_OPTIONS, model: [] },
   { key: 'project', label: '项目', placeholder: '请选择项目', options: PROJECT_OPTIONS, model: [] },
 ]);
 
@@ -247,7 +245,7 @@ const stateKey = computed(() => JSON.stringify({
   d: dateRange.value,
   s: subTab.value,
   f: {
-    a: selects[0].model, o: selects[1].model, pa: selects[2].model, j: selects[3].model,
+    a: selects[0].model, o: selects[1].model, j: selects[2].model,
   },
 }));
 
@@ -275,13 +273,12 @@ const allRows = computed(() => {
     frozen: +(r.frozen * factor).toFixed(2),
   }));
 
-  const [advSel, optSel, partnerSel, projSel] = selects.map((s) => s.model);
+  const [advSel, optSel, projSel] = selects.map((s) => s.model);
   if (advSel.length) rows = rows.filter((r) => advSel.includes(r.advertiser_name));
   if (optSel.length) {
     const picked = optSel.map(plainName);
     rows = rows.filter((r) => picked.includes(r.optimizer));
   }
-  if (partnerSel.length) rows = rows.filter((r) => partnerSel.includes(r.partner));
   if (projSel.length) rows = rows.filter((r) => projSel.includes(r.project));
 
   return rows.map((r) => ({ ...r, date: timeLabel.value }));

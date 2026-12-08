@@ -33,16 +33,16 @@
           @toggle-collapse="collapsed = !collapsed"
         >
           <el-radio-group v-model="media" class="report-radio-group" size="small">
-            <el-radio-button v-for="m in MEDIA_OPTIONS" :key="m.value" :value="m.value">
+            <el-radio-button v-for="m in mediaOptions" :key="m.value" :value="m.value">
               {{ m.label }}
             </el-radio-button>
           </el-radio-group>
         </ReportFilterRow>
 
-        <!-- 数据维度（收起筛选配置后仍保留 —— 线上只收起「筛选维度」「数据筛选」两行） -->
+        <!-- 数据维度（收起筛选配置后仍保留 —— 线上只收起「筛选维度」一行） -->
         <ReportFilterRow label="数据维度：">
           <el-radio-group v-model="dimension" class="report-radio-group" size="small">
-            <el-radio-button v-for="d in DIM_MATERIAL" :key="d" :value="d">{{ d }}</el-radio-button>
+            <el-radio-button v-for="d in dimensionOptions" :key="d" :value="d">{{ d }}</el-radio-button>
           </el-radio-group>
 
           <!-- 预计每日更新时间提示 -->
@@ -74,79 +74,24 @@
               />
             </div>
 
-            <!-- 「素材目录」带「温馨提示」浮层（线上：鼠标移入该下拉即弹出） -->
-            <template v-for="s in selects" :key="s.key">
-              <el-popover
-                v-if="s.key === 'directory'"
-                placement="bottom-start"
-                :width="280"
-                trigger="hover"
-              >
-                <template #reference>
-                  <div :class="{ 'select-account': s.key === 'account' }">
-                    <ReportFilterSelect
-                      v-model="s.model"
-                      :label="s.label"
-                      :placeholder="s.placeholder"
-                      :options="s.options"
-                      :wide="s.wide"
-                    />
-                  </div>
-                </template>
-                <div class="tips-title">{{ TIP_WARM_NOTICE_TITLE }}</div>
-                <p v-for="line in TIP_WARM_NOTICE_LINES" :key="line" class="tips-line">{{ line }}</p>
-              </el-popover>
-
-              <div
-                v-else
-                :class="{ 'select-account': s.key === 'account' }"
-              >
-                <ReportFilterSelect
-                  v-model="s.model"
-                  :label="s.label"
-                  :placeholder="s.placeholder"
-                  :options="s.options"
-                  :wide="s.wide"
-                />
-              </div>
-            </template>
-
-            <el-popover
-              v-model:visible="addFilterVisible"
-              placement="bottom-start"
-              :width="190"
-              trigger="click"
+            <div
+              v-for="s in selects"
+              :key="s.key"
+              :class="{ 'select-account': s.key === 'account' }"
             >
-              <template #reference>
-                <button class="report-add-filter" type="button">+ 添加筛选</button>
-              </template>
-              <div class="add-filter-menu">
-                <div
-                  v-for="d in ADD_FILTER_OPTIONS"
-                  :key="d"
-                  class="add-filter-item"
-                  @click="onAddFilter(d)"
-                >
-                  {{ d }}
-                </div>
-              </div>
-            </el-popover>
+              <ReportFilterSelect
+                v-model="s.model"
+                :label="s.label"
+                :placeholder="s.placeholder"
+                :options="s.options"
+                :wide="s.wide"
+              />
+            </div>
           </div>
 
           <el-button type="primary" size="small" class="report-query-btn" @click="onQuery">
             查询
           </el-button>
-        </ReportFilterRow>
-
-        <!-- 数据筛选 -->
-        <ReportFilterRow v-if="!collapsed" label="数据筛选：">
-          <!-- 「数据筛选」弹层（线上 1:1） -->
-          <DataFilterPopover
-            v-model:visible="dataFilterVisible"
-            v-model:filter="dataFilter"
-            metric-key="material"
-            @apply="onDataFilterApply"
-          />
         </ReportFilterRow>
       </div>
     </template>
@@ -409,7 +354,6 @@ import ReportFilterSelect from '../components/ReportFilterSelect.vue';
 import CustomMetricDialog from '../components/CustomMetricDialog.vue';
 import ExportResultDialog from '../components/ExportResultDialog.vue';
 import MaterialPreviewDrawer from '../components/MaterialPreviewDrawer.vue';
-import DataFilterPopover, { matchDataFilter } from '../components/DataFilterPopover.vue';
 import {
   MEDIA_OPTIONS,
   OPTIMIZER_OPTIONS,
@@ -450,16 +394,6 @@ const TIP_UPDATE_TIME = TIP_TEXT(
 const TIP_TABLE_SCOPE = TIP_TEXT(
   '1.每天上午9点45可查看前一天数据；2.素材报表仅展示本账号权限范围内的数据，如需查看更多，请联系企业管理员调整权限；',
 );
-// 「素材目录」下拉上的「温馨提示」ⓘ
-const TIP_WARM_NOTICE = TIP_TEXT(
-  '温馨提示： 1.找不到专辑，请先检查项目筛选2.若需查看专辑内所有素材，直接选中专辑即可',
-);
-const TIP_WARM_NOTICE_TITLE = TIP_WARM_NOTICE.replace(/^\s*/, '').split('1.找不到专辑')[0];
-const TIP_WARM_NOTICE_LINES = TIP_WARM_NOTICE
-  .replace(TIP_WARM_NOTICE_TITLE, '')
-  .split(/(?=\d\.)/)
-  .map((s) => s.trim())
-  .filter(Boolean);
 // 卡片头按钮 ⓘ
 const TIP_CUSTOM_METRIC = TIP_TEXT('自定义指标');
 const TIP_EXPORT = TIP_TEXT('导出所有页面的数据');
@@ -485,13 +419,6 @@ const METRIC_MAP = (() => {
  * 线上实测常量（采集自 cl.mobgi.com/report/material-report）
  * ------------------------------------------------------------------ */
 const PERIODS = ['分日', '日汇总', '分月', '月汇总'];
-// 「+ 添加筛选」下拉（线上实测维度清单）
-const ADD_FILTER_OPTIONS = [
-  '智投项目', '素材目录', '账户', '商品', '优化师', '账户主体', '上传时间',
-  '素材类型', '素材标签', '素材来源', '优化目标', '上传人', '编导', '剪辑',
-  '摄像', '演员', '配音', '录屏', '制作', '脚本', '巨量商品', '巨量应用',
-  '小程序/小游戏', '抖音号', '剧目/专辑ID',
-];
 // 关联维度（共享 mock 基础上补齐线上实测剩余项）
 const RELATION_DIM = Array.from(new Set([
   ...RELATION_DIM_MATERIAL,
@@ -550,37 +477,7 @@ const STAFF_OPTIONS = [
   '李倩', '田博文', '汪玲丽', '邓艺爽', '倪秀云', '申旭阳', '吕瑶',
   '李杉杉', '杜浩', '魏然', '刘松涵', '杨新宇', '搜索更多(25)...',
 ];
-const SOURCE_OPTIONS = ['自制', '客户上传', 'AI生成', '剪辑', '外采'];
 const NUMBER_OPTIONS = ['20261101', '20261102', '20261103', '20261110', '20261116'];
-const DIRECTORY_OPTIONS = ['全部', '短剧', '漫剧', '商品', '图文'];
-// 「+ 添加筛选」里各维度对应的下拉选项（线上实测：点击后直接在筛选维度行出现该下拉）
-const ADD_FILTER_OPTION_MAP = {
-  智投项目: { options: PROJECT_OPTIONS, placeholder: '请选择智投项目' },
-  素材目录: { options: DIRECTORY_OPTIONS, placeholder: '全选' },
-  账户: { options: ADVERTISER_OPTIONS, placeholder: '请选择账户', wide: true },
-  商品: { options: PRODUCT_OPTIONS, placeholder: '请选择商品' },
-  优化师: { options: OPTIMIZER_OPTIONS, placeholder: '请选择优化师' },
-  账户主体: { options: SUBJECT_OPTIONS, placeholder: '请选择账户主体' },
-  上传时间: { options: [], placeholder: '请选择上传时间' },
-  素材类型: { options: MATERIAL_TYPE_OPTIONS, placeholder: '请选择素材类型' },
-  素材标签: { options: MATERIAL_TAG_OPTIONS, placeholder: '请选择素材标签' },
-  素材来源: { options: SOURCE_OPTIONS, placeholder: '全选' },
-  优化目标: { options: CONVERT_GOAL_OPTIONS, placeholder: '请选择优化目标' },
-  上传人: { options: STAFF_OPTIONS, placeholder: '请选择上传人' },
-  编导: { options: STAFF_OPTIONS, placeholder: '请选择编导' },
-  剪辑: { options: STAFF_OPTIONS, placeholder: '请选择剪辑' },
-  摄像: { options: STAFF_OPTIONS, placeholder: '请选择摄像' },
-  演员: { options: STAFF_OPTIONS, placeholder: '请选择演员' },
-  配音: { options: STAFF_OPTIONS, placeholder: '请选择配音' },
-  录屏: { options: STAFF_OPTIONS, placeholder: '请选择录屏' },
-  制作: { options: STAFF_OPTIONS, placeholder: '请选择制作' },
-  脚本: { options: STAFF_OPTIONS, placeholder: '请选择脚本' },
-  巨量商品: { options: OUYAN_PRODUCT_OPTIONS, placeholder: '请选择巨量商品' },
-  巨量应用: { options: ANDROID_APP_OPTIONS, placeholder: '请选择巨量应用' },
-  '小程序/小游戏': { options: MINI_APP_OPTIONS, placeholder: '请选择小程序/小游戏' },
-  抖音号: { options: DOUYIN_NO_OPTIONS, placeholder: '请选择抖音号' },
-  '剧目/专辑ID': { options: DRAMA_ALBUM_OPTIONS, placeholder: '请选择剧目/专辑ID' },
-};
 
 /* ------------------------------------------------------------------ *
  * 日期工具
@@ -614,16 +511,16 @@ const subTab = ref('history');
 const period = ref('日汇总');
 const dateRange = ref([YESTERDAY, YESTERDAY]);
 const media = ref('toutiao_upgrade');
+// 「媒体」单选项：按需求只保留「巨量广告」
+const mediaOptions = MEDIA_OPTIONS.filter((m) => m.value === 'toutiao_upgrade');
+// 「数据维度」单选项（「专辑」「商品」「投放载体」「素材标签」已按需求移除）
+const dimensionOptions = DIM_MATERIAL.filter((d) => !['专辑', '商品', '投放载体', '素材标签'].includes(d));
 const dimension = ref('素材');
 const keyword = ref('');
 const materialType = ref('name');
 const collapsed = ref(false);
 const tableCollapsed = ref(false);
 const relation = ref([]);
-const addFilterVisible = ref(false);
-const dataFilterVisible = ref(false);
-/* 「数据筛选」已生效的条件：{ logic: 'all'|'any', conditions: [{ metric, operator, value }] } */
-const dataFilter = ref({ logic: 'all', conditions: [] });
 const page = ref(1);
 const pageSize = ref(20);
 // 线上默认按消耗倒序
@@ -646,13 +543,11 @@ const copiedRows = ref([]);
 
 const selects = ref([
   { key: 'project', label: '智投项目', placeholder: '请选择智投项目', options: PROJECT_OPTIONS, model: [] },
-  { key: 'directory', label: '素材目录', placeholder: '全选', options: DIRECTORY_OPTIONS, model: [] },
   { key: 'account', label: '账户', placeholder: '请选择账户', options: ADVERTISER_OPTIONS, model: [], wide: true },
   { key: 'optimizer', label: '优化师', placeholder: '请选择优化师', options: OPTIMIZER_OPTIONS, model: [] },
   { key: 'subject', label: '账户主体', placeholder: '请选择账户主体', options: SUBJECT_OPTIONS, model: [] },
   { key: 'material_type', label: '素材类型', placeholder: '请选择素材类型', options: MATERIAL_TYPE_OPTIONS, model: [] },
   { key: 'material_tag', label: '素材标签', placeholder: '请选择素材标签', options: MATERIAL_TAG_OPTIONS, model: [] },
-  { key: 'source', label: '素材来源', placeholder: '全选', options: SOURCE_OPTIONS, model: [] },
   { key: 'number', label: '编号', placeholder: '请选择编号', options: NUMBER_OPTIONS, model: [] },
   { key: 'editor', label: '剪辑', placeholder: '请选择剪辑', options: STAFF_OPTIONS, model: [] },
 ]);
@@ -892,17 +787,9 @@ const filteredRows = computed(() => {
         : row.title.includes(kw);
       if (!hit) return false;
     }
-    // 数据筛选：指标 + 运算符 + 值 的组合条件（所有 = AND，任一 = OR）
-    if (!matchDataFilter(row, dataFilter.value, resolveMetricValue)) return false;
     return true;
   });
 });
-
-/** 「数据筛选」取指标值：消耗取 stat_cost，其余指标按名称生成演示值 */
-function resolveMetricValue(row, name) {
-  if (name === '消耗') return Number(row.stat_cost) || 0;
-  return metricValue(row, name);
-}
 
 const sortedRows = computed(() => {
   const list = filteredRows.value.slice();
@@ -1087,30 +974,6 @@ function onQuery() {
   page.value = 1;
 }
 
-/** 「+ 添加筛选」：把该维度直接加进「筛选维度」行（线上行为） */
-function onAddFilter(dim) {
-  addFilterVisible.value = false;
-  if (selects.value.some((s) => s.label === dim)) return;
-  const conf = ADD_FILTER_OPTION_MAP[dim] || { options: [], placeholder: `请选择${dim}` };
-  selects.value = [
-    ...selects.value,
-    {
-      key: dim,
-      label: dim,
-      placeholder: conf.placeholder,
-      options: conf.options,
-      model: [],
-      wide: !!conf.wide,
-    },
-  ];
-  page.value = 1;
-}
-
-/** 数据筛选浮层：确定后条件写回 dataFilter，表格回到第一页 */
-function onDataFilterApply() {
-  page.value = 1;
-}
-
 /** 「自定义指标」弹窗点「应 用」：把所选指标应用到表格（列增减生效） */
 function onMetricApply({ selected }) {
   const list = (selected || []).filter((n) => METRIC_MAP.has(n));
@@ -1272,24 +1135,6 @@ function metricValue(row, name) {
   color: #197afb;
 }
 
-/* 「+ 添加筛选」下拉菜单 */
-.add-filter-menu {
-  display: flex;
-  flex-direction: column;
-  max-height: 260px;
-  overflow: auto;
-}
-.add-filter-item {
-  font-size: 13px;
-  color: #333333;
-  padding: 7px 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.add-filter-item:hover {
-  color: #197afb;
-  background: #f7f8fa;
-}
 
 
 /* 卡片头 */
@@ -1309,19 +1154,6 @@ function metricValue(row, name) {
 .tip-wrap {
   display: inline-flex;
   align-items: center;
-}
-
-/* 「素材目录」下拉上的「温馨提示」浮层 */
-.tips-title {
-  font-size: 13px;
-  color: #333333;
-  margin-bottom: 4px;
-}
-.tips-line {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.8;
-  color: #606266;
 }
 
 /* 素材预览：线上为横向素材封面（80 × 45） */

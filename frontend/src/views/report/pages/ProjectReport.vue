@@ -8,10 +8,10 @@
     <!-- ============ 筛选区（.report-filter） ============ -->
     <template #before-filter>
       <div class="report-filter">
-        <!-- 数据维度（行粒度为媒体项目 project_id；智投项目仅作筛选/关联列） -->
+        <!-- 数据维度（行粒度为媒体项目 project_id；智投项目仅作筛选/关联列；「展开 / 收起筛选配置」入口在这一行） -->
         <ReportFilterRow
           label="数据维度："
-          :collapse-text="filterCollapsed ? '展开筛选配置' : ''"
+          :collapse-text="filterCollapsed ? '展开筛选配置' : '收起筛选配置'"
           @toggle-collapse="filterCollapsed = !filterCollapsed"
         >
           <el-radio-group v-model="dimension" class="report-radio-group" size="small">
@@ -31,49 +31,11 @@
               :options="s.options"
               :wide="s.wide"
             />
-
-            <!-- 「+ 添加筛选」：线上是一个下拉菜单，选中维度后追加到筛选区 -->
-            <el-popover
-              v-model:visible="addFilterVisible"
-              placement="bottom-start"
-              :width="160"
-              trigger="click"
-            >
-              <template #reference>
-                <button class="report-add-filter" type="button">+ 添加筛选</button>
-              </template>
-              <div class="add-filter-menu">
-                <div
-                  v-for="d in ADD_FILTER_OPTIONS"
-                  :key="d"
-                  class="add-filter-item"
-                  @click="onAddFilter(d)"
-                >
-                  {{ d }}
-                </div>
-              </div>
-            </el-popover>
           </div>
 
           <el-button type="primary" class="report-query-btn" size="small" @click="handleQuery">
             查询
           </el-button>
-        </ReportFilterRow>
-
-        <!-- 数据筛选（线上实测：收起时整行隐藏；「收起筛选配置」入口在这一行） -->
-        <ReportFilterRow
-          v-if="!filterCollapsed"
-          label="数据筛选："
-          collapse-text="收起筛选配置"
-          @toggle-collapse="filterCollapsed = !filterCollapsed"
-        >
-          <!-- 「数据筛选」弹层（线上 1:1） -->
-          <DataFilterPopover
-            v-model:visible="dataFilterVisible"
-            v-model:filter="dataFilter"
-            metric-key="project"
-            @apply="onDataFilterApply"
-          />
         </ReportFilterRow>
       </div>
     </template>
@@ -86,29 +48,6 @@
           <div class="report-card-title">详细数据</div>
 
           <div class="report-card-actions">
-            <!-- 归因时间类型（线上：每个选项都带「若需切换归因时间类型，请联系运营」提示） -->
-            <el-select
-              v-model="attribution"
-              size="small"
-              class="attribution-select"
-              placeholder="小红书-归因时间类型"
-            >
-              <el-option
-                v-for="o in ATTRIBUTION_OPTIONS"
-                :key="o.value"
-                :label="o.label"
-                :value="o.value"
-                :disabled="o.disabled"
-              >
-                <el-popover placement="top" :width="260" trigger="hover">
-                  <template #reference>
-                    <span class="attribution-option">{{ o.label }}</span>
-                  </template>
-                  {{ TIPS.attribution }}
-                </el-popover>
-              </el-option>
-            </el-select>
-
             <!-- 关联维度 -->
             <el-select
               v-model="relation"
@@ -212,7 +151,6 @@ import ReportFilterRow from '../components/ReportFilterRow.vue';
 import ReportFilterSelect from '../components/ReportFilterSelect.vue';
 import CustomMetricDialog from '../components/CustomMetricDialog.vue';
 import ExportResultDialog from '../components/ExportResultDialog.vue';
-import DataFilterPopover, { matchDataFilter } from '../components/DataFilterPopover.vue';
 import { REPORT_METRICS, REPORT_METRIC_DEFAULT_SELECTED } from '@/mock/reportMetrics';
 import { REPORT_TIPS } from '@/mock/reportTips';
 import {
@@ -238,7 +176,6 @@ function findTip(key, matcher) {
 }
 
 const TIPS = {
-  attribution: findTip('project', (b) => b === '若需切换归因时间类型，请联系运营'),
   customMetric: findTip('project', (b) => b === '自定义指标'),
   exportAll: findTip('project', (b) => b === '导出所有页面的数据'),
   time: findTip('project', (b) => b === '时间'),
@@ -246,16 +183,10 @@ const TIPS = {
   cost: findTip('project', (b) => b.indexOf('表示广告在投放期内的预估花费金额') === 0),
 };
 
-// 归因时间类型（线上：小红书-计费时间 选中，小红书-转化时间 置灰）
-const ATTRIBUTION_OPTIONS = [
-  { value: '小红书-计费时间', label: '小红书-计费时间', disabled: false },
-  { value: '小红书-转化时间', label: '小红书-转化时间', disabled: true },
-];
-
 // 线上实测列宽
 const COLUMN_WIDTH = { date: 135, project_name: 520 };
 
-// 筛选维度下拉（线上顺序：巨量项目 / 智投项目 / 账户 / 媒体 / 部门 / 人员 / 合作商）
+// 筛选维度下拉（线上顺序：巨量项目 / 智投项目 / 账户 / 媒体 / 部门 / 人员；「合作商」已按需求移除）
 const FILTER_DEFS = [
   {
     key: 'project_id',
@@ -300,17 +231,7 @@ const FILTER_DEFS = [
     placeholder: '请选择人员',
     options: OPTIMIZER_OPTIONS,
   },
-  {
-    key: 'partner',
-    field: 'partner',
-    label: '合作商',
-    placeholder: '请选择合作商',
-    options: PARTNER_OPTIONS,
-  },
 ];
-
-// 线上「+ 添加筛选」下拉里的维度（与筛选维度一致）
-const ADD_FILTER_OPTIONS = FILTER_DEFS.map((d) => d.label);
 
 // ---------- 页面状态 ----------
 const period = ref('汇总');
@@ -319,12 +240,7 @@ const dimension = ref('巨量项目');
 const filterCollapsed = ref(false);
 const tableCollapsed = ref(false);
 const relation = ref([]);
-const attribution = ref('小红书-计费时间');
 const filterSelects = ref(FILTER_DEFS.map((d, i) => ({ ...d, uid: `f${i}`, model: [] })));
-const addFilterVisible = ref(false);
-const dataFilterVisible = ref(false);
-// 「数据筛选」已生效的条件：{ logic: 'all'|'any', conditions: [{ metric, operator, value }] }
-const dataFilter = ref({ logic: 'all', conditions: [] });
 const metricVisible = ref(false);
 const exportVisible = ref(false);
 // 已选自定义指标（线上默认已选「消耗」）
@@ -436,15 +352,7 @@ function matchRow(r) {
     if (!sel.length) continue;
     if (!sel.includes(r[s.field])) return false;
   }
-  // 数据筛选：指标 + 运算符 + 值 的组合条件（所有 = AND，任一 = OR）
-  if (!matchDataFilter(r, dataFilter.value, resolveMetricValue)) return false;
   return true;
-}
-
-/** 「数据筛选」取指标值：消耗取 stat_cost，其余指标按名称生成演示值 */
-function resolveMetricValue(row, name) {
-  if (name === '消耗') return Number(row.stat_cost) || 0;
-  return metricValue(row, name);
 }
 
 // 合计行：首列「合计」，消耗列累计
@@ -549,18 +457,6 @@ function handleQuery() {
   // 数据由本地 mock 派生，无需额外处理
 }
 
-// 「+ 添加筛选」：把选中的维度追加到筛选区（线上可重复选择同一维度）
-function onAddFilter(label) {
-  const def = FILTER_DEFS.find((d) => d.label === label) || FILTER_DEFS[0];
-  filterSelects.value.push({ ...def, uid: `f${Date.now()}`, model: [] });
-  addFilterVisible.value = false;
-}
-
-// 数据筛选浮层：确定后条件写回 dataFilter
-function onDataFilterApply() {
-  /* 本页无分页，条件写回后表格自动重算 */
-}
-
 // 「自定义指标」：打开线上 1:1 的弹窗
 function handleCustomMetric() {
   metricVisible.value = true;
@@ -603,34 +499,9 @@ function hash(str) {
   min-width: 0;
 }
 
-/* 「+ 添加筛选」下拉菜单 */
-.add-filter-menu {
-  display: flex;
-  flex-direction: column;
-  max-height: 240px;
-  overflow: auto;
-}
-.add-filter-item {
-  font-size: 13px;
-  color: #333333;
-  padding: 7px 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.add-filter-item:hover {
-  color: #197afb;
-  background: #f7f8fa;
-}
-
 /* 卡片头 */
-.attribution-select {
-  width: 220px;
-}
 .relation-select {
   width: 130px;
-}
-.attribution-option {
-  cursor: pointer;
 }
 .action-help {
   color: #c0c4cc;

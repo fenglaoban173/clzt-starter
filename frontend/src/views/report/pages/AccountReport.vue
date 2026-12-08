@@ -11,37 +11,28 @@
         <!-- 媒体（收起时保留） -->
         <ReportFilterRow label="媒体：">
           <el-radio-group v-model="media" class="report-radio-group" size="small">
-            <el-radio-button v-for="m in MEDIA_OPTIONS" :key="m.value" :value="m.value">
+            <el-radio-button v-for="m in mediaOptions" :key="m.value" :value="m.value">
               {{ m.label }}
             </el-radio-button>
           </el-radio-group>
         </ReportFilterRow>
 
-        <!-- 数据维度（收起时保留；收起态的「展开筛选配置」入口在这一行） -->
+        <!-- 数据维度（收起时保留；「展开 / 收起筛选配置」入口在这一行） -->
         <ReportFilterRow
           label="数据维度："
-          :collapse-text="filterCollapsed ? '展开筛选配置' : ''"
+          :collapse-text="filterCollapsed ? '展开筛选配置' : '收起筛选配置'"
           @toggle-collapse="filterCollapsed = !filterCollapsed"
         >
           <el-radio-group v-model="dimension" class="report-radio-group" size="small">
-            <el-radio-button v-for="d in DIM_ACCOUNT" :key="d" :value="d">
+            <el-radio-button v-for="d in dimensionOptions" :key="d" :value="d">
               {{ d }}
             </el-radio-button>
           </el-radio-group>
         </ReportFilterRow>
 
-        <!-- 筛选维度（线上实测：收起时整行隐藏） -->
+        <!-- 筛选维度（收起时整行隐藏） -->
         <ReportFilterRow v-if="!filterCollapsed" label="筛选维度：">
           <div class="filter-selects">
-            <div class="report-search-box">
-              <el-input
-                v-model="keyword"
-                size="small"
-                placeholder="请输入关键词"
-                :suffix-icon="Search"
-              />
-            </div>
-
             <ReportFilterSelect
               v-for="s in filterSelects"
               :key="s.uid"
@@ -51,49 +42,11 @@
               :options="s.options"
               :wide="s.wide"
             />
-
-            <!-- 「+ 添加筛选」：线上是一个下拉菜单，选中维度后追加到筛选区 -->
-            <el-popover
-              v-model:visible="addFilterVisible"
-              placement="bottom-start"
-              :width="160"
-              trigger="click"
-            >
-              <template #reference>
-                <button class="report-add-filter" type="button">+ 添加筛选</button>
-              </template>
-              <div class="add-filter-menu">
-                <div
-                  v-for="d in ADD_FILTER_OPTIONS"
-                  :key="d"
-                  class="add-filter-item"
-                  @click="onAddFilter(d)"
-                >
-                  {{ d }}
-                </div>
-              </div>
-            </el-popover>
           </div>
 
           <el-button type="primary" class="report-query-btn" size="small" @click="handleQuery">
             查询
           </el-button>
-        </ReportFilterRow>
-
-        <!-- 数据筛选（线上实测：收起时整行隐藏；「收起筛选配置」入口在这一行） -->
-        <ReportFilterRow
-          v-if="!filterCollapsed"
-          label="数据筛选："
-          collapse-text="收起筛选配置"
-          @toggle-collapse="filterCollapsed = !filterCollapsed"
-        >
-          <!-- 「数据筛选」弹层（线上 1:1） -->
-          <DataFilterPopover
-            v-model:visible="dataFilterVisible"
-            v-model:filter="dataFilter"
-            metric-key="account"
-            @apply="onDataFilterApply"
-          />
         </ReportFilterRow>
       </div>
     </template>
@@ -274,7 +227,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { Search, QuestionFilled, Operation, Download } from '@element-plus/icons-vue';
+import { QuestionFilled, Operation, Download } from '@element-plus/icons-vue';
 import * as echarts from 'echarts/core';
 import { LineChart, PieChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components';
@@ -284,7 +237,6 @@ import ReportFilterRow from '../components/ReportFilterRow.vue';
 import ReportFilterSelect from '../components/ReportFilterSelect.vue';
 import CustomMetricDialog from '../components/CustomMetricDialog.vue';
 import ExportResultDialog from '../components/ExportResultDialog.vue';
-import DataFilterPopover, { matchDataFilter } from '../components/DataFilterPopover.vue';
 import { REPORT_METRICS, REPORT_METRIC_DEFAULT_SELECTED } from '@/mock/reportMetrics';
 import { REPORT_TIPS } from '@/mock/reportTips';
 import {
@@ -340,6 +292,11 @@ const HELP_LINES = TIPS.help
 const COLUMN_WIDTH = { date: 135, advertiser_name: 471 };
 // 默认媒体（账户主媒体，默认不过滤）
 const DEFAULT_MEDIA = 'toutiao_upgrade';
+// 「媒体」单选项：按需求只保留「巨量广告」
+const mediaOptions = MEDIA_OPTIONS.filter((m) => m.value === DEFAULT_MEDIA);
+// 「数据维度」单选项（「合作商」已按需求移除）
+const dimensionOptions = DIM_ACCOUNT.filter((d) => d !== '合作商');
+
 // 「数据维度」对应的维度列（第二列随数据维度切换）
 const DIM_COLUMN = {
   账户: { prop: 'advertiser_id', label: '账户ID', tip: TIPS.advertiserId },
@@ -350,35 +307,25 @@ const DIM_COLUMN = {
   部门: { prop: 'dept', label: '部门' },
 };
 
-// 筛选维度下拉（线上顺序：优化师 / 合作商 / 部门 / 智投项目 / 账户 / 商品）
+// 筛选维度下拉（优化师 / 部门 / 智投项目 / 账户；「合作商」「商品」已按需求移除）
 const FILTER_DEFS = [
   { key: 'optimizer', field: 'optimizer', label: '优化师', placeholder: '请选择优化师', options: OPTIMIZER_OPTIONS },
-  { key: 'partner', field: 'partner', label: '合作商', placeholder: '请选择合作商', options: PARTNER_OPTIONS },
   { key: 'dept', field: 'dept', label: '部门', placeholder: '请选择部门', options: DEPT_OPTIONS },
   { key: 'project', field: 'project', label: '智投项目', placeholder: '请选择智投项目', options: PROJECT_OPTIONS },
   { key: 'account', field: 'advertiser_name', label: '账户', placeholder: '请选择账户', options: ADVERTISER_OPTIONS, wide: true },
-  { key: 'product', field: 'product', label: '商品', placeholder: '请选择商品', options: PRODUCT_OPTIONS },
 ];
-
-// 线上「+ 添加筛选」下拉里的维度（与筛选维度一致）
-const ADD_FILTER_OPTIONS = FILTER_DEFS.map((d) => d.label);
 
 // ---------- 页面状态 ----------
 const period = ref('汇总');
 const dateRange = ref(todayRange());
 const media = ref(DEFAULT_MEDIA);
 const dimension = ref('账户');
-const keyword = ref('');
 const filterCollapsed = ref(false);
 const tableCollapsed = ref(false);
 const analysisTab = ref('trend');
 const analysisExpanded = ref(false);
 const relation = ref([]);
 const filterSelects = ref(FILTER_DEFS.map((d, i) => ({ ...d, uid: `f${i}`, model: [] })));
-const addFilterVisible = ref(false);
-const dataFilterVisible = ref(false);
-// 「数据筛选」已生效的条件：{ logic: 'all'|'any', conditions: [{ metric, operator, value }] }
-const dataFilter = ref({ logic: 'all', conditions: [] });
 const metricVisible = ref(false);
 const exportVisible = ref(false);
 const page = ref(1);
@@ -490,24 +437,12 @@ function matchRow(r) {
   if (media.value && media.value !== 'aggregate' && media.value !== DEFAULT_MEDIA) {
     if (r.media !== mediaLabel.value) return false;
   }
-  const kw = (keyword.value || '').trim();
-  if (kw && !(String(r.advertiser_id).includes(kw) || String(r.advertiser_name).includes(kw))) {
-    return false;
-  }
   for (const s of filterSelects.value) {
     const sel = s.model || [];
     if (!sel.length) continue;
     if (!sel.includes(r[s.field])) return false;
   }
-  // 数据筛选：指标 + 运算符 + 值 的组合条件（所有 = AND，任一 = OR）
-  if (!matchDataFilter(r, dataFilter.value, resolveMetricValue)) return false;
   return true;
-}
-
-/** 「数据筛选」取指标值：消耗取 stat_cost，其余指标按名称生成演示值 */
-function resolveMetricValue(row, name) {
-  if (name === '消耗') return Number(row.stat_cost) || 0;
-  return metricValue(row, name);
 }
 
 // 合计行：首列「合计」，消耗列累计
@@ -623,18 +558,6 @@ function dateLabelFor(index) {
 // 线上「查询」只是重新拉数据，不弹任何提示
 function handleQuery() {
   // 数据由本地 mock 派生，无需额外处理
-}
-
-// 「+ 添加筛选」：把选中的维度追加到筛选区（线上可重复选择同一维度）
-function onAddFilter(label) {
-  const def = FILTER_DEFS.find((d) => d.label === label) || FILTER_DEFS[0];
-  filterSelects.value.push({ ...def, uid: `f${Date.now()}`, model: [] });
-  addFilterVisible.value = false;
-}
-
-// 数据筛选浮层：确定后条件写回 dataFilter，表格回到第一页
-function onDataFilterApply() {
-  page.value = 1;
 }
 
 // 「自定义指标」：打开线上 1:1 的弹窗
@@ -920,25 +843,6 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   flex: 1 1 auto;
   min-width: 0;
-}
-
-/* 「+ 添加筛选」下拉菜单 */
-.add-filter-menu {
-  display: flex;
-  flex-direction: column;
-  max-height: 240px;
-  overflow: auto;
-}
-.add-filter-item {
-  font-size: 13px;
-  color: #333333;
-  padding: 7px 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.add-filter-item:hover {
-  color: #197afb;
-  background: #f7f8fa;
 }
 
 /* 卡片头 */
