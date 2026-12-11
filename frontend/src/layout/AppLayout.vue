@@ -59,8 +59,32 @@
 
     <el-container class="body-wrap">
       <!-- 左侧二级菜单树 -->
-      <el-aside v-if="sideMenus.length" width="160px" class="sider">
+      <el-aside v-if="sideMenus.length" :width="asideWidth" class="sider">
+        <!-- 文案库：巨量广告「文案库」板块侧栏（线上左栏：文案库 + 巨量广告账户） -->
+        <div v-if="isCopywriteRail" class="cw-rail" :class="{ 'is-collapsed': cwCollapsed }">
+          <div
+            class="cw-rail__head"
+            :title="cwCollapsed ? '展开文案库侧栏' : '收起文案库侧栏'"
+            @click="toggleCwRail"
+          >
+            <span class="cw-rail__head-icon">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                <path d="M7 9h10M7 13h10M7 17h6" />
+              </svg>
+            </span>
+            <span class="cw-rail__head-text">文案库</span>
+            <el-icon class="cw-rail__head-arrow"><ArrowUp /></el-icon>
+          </div>
+
+          <div class="cw-rail__group">
+            <img class="cw-rail__group-icon" :src="OY_MEDIA_ICON" alt="" />
+            <span class="cw-rail__group-text">巨量广告</span>
+          </div>
+        </div>
+
         <el-menu
+          v-else
           :default-active="sideActive"
           :default-openeds="sideOpeneds"
           class="side-menu"
@@ -162,13 +186,16 @@ const topMenus = [
   { key: 'admin', title: '管理', mod: 'admin', admin: true },
 ];
 
+/** 巨量广告媒体图标（左侧菜单「巨量广告·标准」与文案库侧栏共用） */
+const OY_MEDIA_ICON = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAARSSURBVHgB7VjPaxtHFH4zu7ZDcEG0p5QWpIMLvcmFgmmTotxbcG4llzp/geSDf/Rk5dQ6Mcj9C9peclUp9Bwd2pJT5NwSx+AlP2xICIjExLZ2d17ebCRFP1baeatRLvEHxox2Rpr33nzffm8AznCGDxsCJoS1w/0sqKAuQDROmq/mt3PzDZgAJEwIIvTLlJ0MAGZn3PMlmBAmUoHVR3uL0sFqe4wADZDu/OaFnAeWMZEKSAcq3WNdCaHCDZgArAew/mR3SR+bwSe4tPb4YQEsw2oAEXGFHJpp4YD1KtitAAbF+Oy3n0Nh9eC+VUJbI7HOvlDBftI8TejT5lHOlqxaq4CWTaN5ROiZmVlrR8neERLiJ+OpCKWVJ7t5sACLAUCNM92RogIWYC0ADOE6bwER+tGDRRgT1gLY/HyuBoh/ctZIx6mU9usZGANWZfTEnypFtsEY4/uk1AFc2sTFi1tY/24LO+TdzuUaoNRvwIGUxegFmBKpAlio0MtKRn4nr2jfhQp2jsFpML1NmfVMvyvySRj8DimRKoApBUUUkG0NM6F6ZxF0FVCJa8ABETqtT2IHoLOPpOM9v0/jqCotRIRmyqqUkEpW2QG4YfwP0ec9x4Arq0T+fBqfxArgmxu4RP+GaXfh4k0stAe6CnSUWIQW6GxwZZUVgCNG22HKYk8VTgOnzJHVND7JOACSzI0u4sZvgJ5TFcrtcRpZ1T6JQ2gjO60JSmc80Sq30HAdyNWWRSfz6093aa3IgilIAH79dO6yyVSjCjjHr8tgjh5Z1Ugjqz8f7hm528QKfH31nzzOflw/98UCsIBw+d8VUWsP1w8e3tYbM14PwjO5T0qsQAiqqo5eQEh/LPQRHkXAq4KhTxoZwFdX/15qn92mdw+YKFzawo7kbl740uPKqolPGhpAfrFKeiw6WcTmMfiHu8CBQqj0+iS+rCb5pKEByPPTxX7lCJ559IYNwHgDJKtB8M52RD4J+Y3PKFmNDSD/YzVLK8sD3xX64B/wqkBpLHb7pBufzW1TFXaAASHF0CrEBiCEUx62IHi+D+r4JTCQcYK+N7iCZWABs2uPH5TjngzIqJbNELAOIyBnP4H3LavD7pMGKqBlExJgS1a5hD43/dGAE+4JoFs2k5BGVrvbTy2r7PYz5oK4E0C/bCZBNY93gKkoce0n7xJg8IK4E0CcbI4CKv+K6wL1v6wNZGzIanfjE5FYy6aUU6ZuU+OPu7e+j6zBtzexRHrPaQcbgQPzd5aF1/5gHEJHFRglm3GLlfI7WftvRegqcHQ9M277GTU+LZ8kTGSzF3j97q0fyt2fRK2kgNvAQZ+srh3sVQUi66oRpZuToUDjOxlE9Po3r9HaSA046D92wl9mE5p8kqRNGTfRGOLQN2jgwzVqBz0wR75bkSK3yiY0ZsVb3+NmEyefBDs7f10ZmaGFX6j1dEf3zW2QU238vyoGuMPph0+DI5anOsMk8AbcxvcR2GGC5QAAAABJRU5ErkJggg==';
+
 // 左侧二级菜单（对照智投，仅巨量；其他媒体置灰待开通）
 const sideMenuConfig = {
   promo: [
     {
       title: '广告管理', children: [
         // R80：菜单左侧加媒体图标（头条面板图标）
-        { title: '巨量广告·标准', name: 'accounts', query: { media: 'upgrade' }, icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAARSSURBVHgB7VjPaxtHFH4zu7ZDcEG0p5QWpIMLvcmFgmmTotxbcG4llzp/geSDf/Rk5dQ6Mcj9C9peclUp9Bwd2pJT5NwSx+AlP2xICIjExLZ2d17ebCRFP1baeatRLvEHxox2Rpr33nzffm8AznCGDxsCJoS1w/0sqKAuQDROmq/mt3PzDZgAJEwIIvTLlJ0MAGZn3PMlmBAmUoHVR3uL0sFqe4wADZDu/OaFnAeWMZEKSAcq3WNdCaHCDZgArAew/mR3SR+bwSe4tPb4YQEsw2oAEXGFHJpp4YD1KtitAAbF+Oy3n0Nh9eC+VUJbI7HOvlDBftI8TejT5lHOlqxaq4CWTaN5ROiZmVlrR8neERLiJ+OpCKWVJ7t5sACLAUCNM92RogIWYC0ADOE6bwER+tGDRRgT1gLY/HyuBoh/ctZIx6mU9usZGANWZfTEnypFtsEY4/uk1AFc2sTFi1tY/24LO+TdzuUaoNRvwIGUxegFmBKpAlio0MtKRn4nr2jfhQp2jsFpML1NmfVMvyvySRj8DimRKoApBUUUkG0NM6F6ZxF0FVCJa8ABETqtT2IHoLOPpOM9v0/jqCotRIRmyqqUkEpW2QG4YfwP0ec9x4Arq0T+fBqfxArgmxu4RP+GaXfh4k0stAe6CnSUWIQW6GxwZZUVgCNG22HKYk8VTgOnzJHVND7JOACSzI0u4sZvgJ5TFcrtcRpZ1T6JQ2gjO60JSmc80Sq30HAdyNWWRSfz6093aa3IgilIAH79dO6yyVSjCjjHr8tgjh5Z1Ugjqz8f7hm528QKfH31nzzOflw/98UCsIBw+d8VUWsP1w8e3tYbM14PwjO5T0qsQAiqqo5eQEh/LPQRHkXAq4KhTxoZwFdX/15qn92mdw+YKFzawo7kbl740uPKqolPGhpAfrFKeiw6WcTmMfiHu8CBQqj0+iS+rCb5pKEByPPTxX7lCJ559IYNwHgDJKtB8M52RD4J+Y3PKFmNDSD/YzVLK8sD3xX64B/wqkBpLHb7pBufzW1TFXaAASHF0CrEBiCEUx62IHi+D+r4JTCQcYK+N7iCZWABs2uPH5TjngzIqJbNELAOIyBnP4H3LavD7pMGKqBlExJgS1a5hD43/dGAE+4JoFs2k5BGVrvbTy2r7PYz5oK4E0C/bCZBNY93gKkoce0n7xJg8IK4E0CcbI4CKv+K6wL1v6wNZGzIanfjE5FYy6aUU6ZuU+OPu7e+j6zBtzexRHrPaQcbgQPzd5aF1/5gHEJHFRglm3GLlfI7WftvRegqcHQ9M277GTU+LZ8kTGSzF3j97q0fyt2fRK2kgNvAQZ+srh3sVQUi66oRpZuToUDjOxlE9Po3r9HaSA046D92wl9mE5p8kqRNGTfRGOLQN2jgwzVqBz0wR75bkSK3yiY0ZsVb3+NmEyefBDs7f10ZmaGFX6j1dEf3zW2QU238vyoGuMPph0+DI5anOsMk8AbcxvcR2GGC5QAAAABJRU5ErkJggg==' },
+        { title: '巨量广告·标准', name: 'accounts', query: { media: 'upgrade' }, icon: OY_MEDIA_ICON },
         { title: '巨量广告·全域', name: 'accounts', query: { media: 'uni' }, hidden: true },
         { title: '巨量广告·智擎', name: 'accounts', query: { media: 'oc' }, hidden: true },
       ],
@@ -254,6 +281,17 @@ const sideMenus = computed(() => {
 
 const sideOpeneds = computed(() => sideMenus.value.filter((g) => g.children).map((g) => g.title));
 
+// ---- 文案库侧栏（巨量广告「文案库」板块左栏：文案库 + 巨量广告） ----
+// 线上左栏为「文案库」标题（可收起）+「巨量广告」媒体分组。
+const isCopywriteRail = computed(() => route.name === 'asset-list' && route.query.kind === 'copywrite');
+const cwCollapsed = ref(false);
+const asideWidth = computed(() => (isCopywriteRail.value && cwCollapsed.value ? '56px' : '160px'));
+
+/** 收起 / 展开文案库侧栏 */
+function toggleCwRail() {
+  cwCollapsed.value = !cwCollapsed.value;
+}
+
 // ---- 顶部 hover 下拉（仅「资产」有下拉面板，其余菜单点击直接跳转） ----
 const openPanel = ref('');
 function onHover(m) { if (m.mega) openPanel.value = m.key; }
@@ -265,7 +303,6 @@ const assetColumns = [
     icon: 'Box',
     items: [
       { title: '文案库', kind: 'copywrite' },
-      { title: '动态链接', kind: 'deep_link' },
     ],
   },
   {
@@ -281,7 +318,6 @@ const assetColumns = [
       { title: '落地页', kind: 'landing_page' },
       { title: '直达链接', kind: 'deep_link' },
       { title: '文案库', kind: 'copywrite' },
-      { title: '动态链接', kind: 'deep_link' },
     ],
   },
   {
@@ -531,6 +567,31 @@ async function onUserMenu(command) {
 /* R80：菜单项左侧的媒体图标 */
 .side-item-icon { flex: none; width: 18px; height: 18px; margin-right: 8px; object-fit: contain; }
 .side-tag { margin-left: 6px; transform: scale(0.9); font-size: 13px; }
+
+/* ---------- 文案库侧栏（巨量广告「文案库」板块左栏） ---------- */
+.cw-rail { display: flex; flex-direction: column; min-height: 100%; }
+/* 标题行：图标 + 文案库 + 收起箭头 */
+.cw-rail__head {
+  display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px;
+  color: #2563eb; cursor: pointer; user-select: none;
+}
+.cw-rail__head:hover { background: #f2f3f5; }
+.cw-rail__head-icon { display: inline-flex; align-items: center; flex: none; }
+.cw-rail__head-text { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.cw-rail__head-arrow { margin-left: auto; font-size: 14px; color: #4e5969; transition: transform .2s; }
+.cw-rail.is-collapsed .cw-rail__head { justify-content: center; padding: 0; }
+.cw-rail.is-collapsed .cw-rail__head-text,
+.cw-rail.is-collapsed .cw-rail__group-text { display: none; }
+.cw-rail.is-collapsed .cw-rail__head-arrow { display: none; }
+.cw-rail.is-collapsed .cw-rail__group { justify-content: center; padding: 0; }
+/* 媒体分组：巨量广告 */
+.cw-rail__group {
+  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px;
+  color: #2563eb; font-size: 14px; cursor: pointer;
+}
+.cw-rail__group:hover { background: #f2f3f5; }
+.cw-rail__group-icon { width: 18px; height: 18px; object-fit: contain; }
+.cw-rail__group-text { white-space: nowrap; }
 
 .app-content { padding: 0; overflow: auto; background: #f7f8fa; }
 
